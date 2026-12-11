@@ -111,7 +111,13 @@ test('v0.2.5 data opens as one folder tree: collections are folders, history, fa
   await expect(page.getByRole('heading', { name: 'Review' })).toBeVisible()
   await expect(page.getByRole('textbox', { name: 'One thing to remember' })).toHaveValue('ribcage')
 
+  // Its marks moved out of sessions.json into their own file, and still show.
+  await expect(page.locator('canvas[data-marks]').first()).toBeVisible()
   await app.close()
+  const session = JSON.parse(readFileSync(join(data, 'sessions.json'), 'utf8'))[0]
+  expect(session.poses[0].marks).toBeUndefined()
+  const marks = JSON.parse(readFileSync(join(data, 'marks', `${session.id}.json`), 'utf8'))
+  expect(marks.poses['0']['@reference']).toEqual([[1000, 1000, 4000, 4000]])
   expect(readdirSync(join(data, 'backups')).some((n) => n.endsWith('-v3'))).toBe(true)
   // The stored image is where it was, and nothing was deleted at start.
   expect(existsSync(stored)).toBe(true)

@@ -62,8 +62,15 @@ async function shortSession(capture: boolean) {
 const savedPose = async () => {
   await page.waitForTimeout(400)
   return page.evaluate(async () => {
-    const sessions = (await window.api.load<{ poses: { photos?: string[]; marks?: Record<string, unknown[]> }[] }[]>('sessions'))!
-    return sessions[sessions.length - 1].poses[0]
+    const sessions = (await window.api.load<{ id: string; poses: { photos?: string[]; marks?: Record<string, unknown[]> }[] }[]>('sessions'))!
+    const last = sessions[sessions.length - 1]
+    // Marks are saved in their own file per session (data/marks), one list per stroke.
+    const files = (await window.api.loadMarks()) as Record<string, { poses: Record<string, Record<string, unknown[]>> }>
+    const own = files[last.id.replace(/[^a-zA-Z0-9_-]/g, '')]?.poses['0'] ?? {}
+    if (last.poses[0].marks) throw new Error('marks were saved inside sessions.json')
+    // A cleared list leaves no entry in the file; read it as no strokes.
+    const marks = new Proxy(own, { get: (t, k: string) => t[k] ?? [] })
+    return { ...last.poses[0], marks }
   })
 }
 

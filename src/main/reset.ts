@@ -109,6 +109,13 @@ export async function restoreBackup(name: string): Promise<{ error?: string }> {
     if (existsSync(join(dir, e))) await move(join(dir, e), join(safety, e))
     await cp(join(src, e), join(dir, e), { recursive: true })
   }
+  // Marks belong to the sessions they were made with: restoring sessions from a
+  // backup without a marks folder (data version 4 and older keep marks inside
+  // sessions.json) puts today's marks files aside too, so they can't land on
+  // other sessions.
+  if (entries.includes('sessions.json') && !entries.includes('marks') && existsSync(join(dir, 'marks'))) {
+    await move(join(dir, 'marks'), join(safety, 'marks'))
+  }
   await rm(join(dir, 'thumbs'), { recursive: true, force: true })
   // A backup from before a format change is brought up to date like at startup.
   const migration = await migrateDataDir(dir).catch((err: Error) => ({ status: 'failed' as const, err }))

@@ -33,6 +33,13 @@ async function list(): Promise<Listing[]> {
       }
     }
   }
+  // Marks files (data/marks/<session id>.json) of sessions that are gone. Damaged ones (.corrupt-…) stay for recovery.
+  const marks = dataDir('marks')
+  if (existsSync(marks)) {
+    for (const f of await readdir(marks, { withFileTypes: true })) {
+      if (f.isFile() && f.name.endsWith('.json')) out.push({ root: 'marks', folder: f.name.slice(0, -5), path: join(marks, f.name) })
+    }
+  }
   const kept = dataDir('kept')
   if (existsSync(kept)) {
     for (const f of await readdir(kept, { withFileTypes: true })) if (f.isFile()) out.push({ root: 'kept', path: join(kept, f.name) })
