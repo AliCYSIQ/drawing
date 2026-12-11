@@ -17,7 +17,7 @@ import { SCHEMA_VERSION } from '@shared/types'
 import { backupLabel, describeBackup, resetRewrites, resetTargets, type BackupInfo, type ResetPart } from '@shared/reset'
 import { log } from './log'
 import { migrateDataDir } from './migrate'
-import { dataDir } from './store'
+import { dataDir, windowsTar } from './store'
 
 let frozen = false
 
@@ -131,7 +131,7 @@ export async function restoreZip(zip: string): Promise<{ error?: string }> {
   await mkdir(target, { recursive: true })
   try {
     // Windows' own tar reads zip files (the same tool that wrote them).
-    await promisify(execFile)(process.platform === 'win32' ? 'tar.exe' : 'tar', ['-x', '-f', zip, '-C', target])
+    await promisify(execFile)(process.platform === 'win32' ? windowsTar() : 'tar', ['-x', '-f', zip, '-C', target])
   } catch (err) {
     await rm(target, { recursive: true, force: true })
     log('warn', `Backup zip could not be read: ${(err as Error).message}`)

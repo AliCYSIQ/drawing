@@ -62,7 +62,7 @@ export function LinkedFiles({ links, update }: { links: LinkedFile[]; update: (f
   return (
     <section
       aria-label="Linked files"
-      className={`rounded-md ${over ? 'outline-2 outline-dashed outline-blue' : ''}`}
+      className={`min-w-0 rounded-md ${over ? 'outline-2 outline-dashed outline-blue' : ''}`}
       onDragOver={(e) => {
         if (![...e.dataTransfer.types].includes('Files')) return
         e.preventDefault()
@@ -87,11 +87,11 @@ export function LinkedFiles({ links, update }: { links: LinkedFile[]; update: (f
       {!links.length ? (
         <p className="text-[12.5px] text-muted/80">Optional. Link the file you drew in (a Clip Studio file, say) to open it from here later. You can also drop it here.</p>
       ) : (
-        <ul className="grid gap-1.5">
+        <ul className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5">
           {links.map((l) => {
             const missing = gone.has(l.path)
             return (
-              <li key={l.path} className="group rounded-md bg-surface px-2.5 py-2 ring-1 ring-line">
+              <li key={l.path} className="group min-w-0 rounded-md bg-surface px-2.5 py-2 ring-1 ring-line">
                 <div className="flex items-start gap-2">
                   <Link size={14} className="mt-0.5 shrink-0 text-muted" />
                   <div className="min-w-0 flex-1">

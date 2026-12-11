@@ -105,8 +105,18 @@ async function writeAtomic(target: string, text: string): Promise<void> {
   }
 }
 
+/**
+ * Windows' own tar (bsdtar, which writes and reads zip files). Not just
+ * "tar.exe" from PATH: a GNU tar that comes first (Git for Windows, MSYS2)
+ * can't make zips and reads "C:\\…" as a network host.
+ */
+export function windowsTar(): string {
+  const own = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe')
+  return existsSync(own) ? own : 'tar.exe'
+}
+
 /** Zip the data folder (without the thumbnail cache, and without older backups, so zips don't grow inside each other) using Windows' built-in tar. */
 export async function exportZip(target: string): Promise<void> {
   await mkdir(dataDir(), { recursive: true })
-  await promisify(execFile)('tar.exe', ['-a', '-c', '-f', target, '--exclude', 'thumbs', '--exclude', 'backups', '-C', dataDir(), '.'])
+  await promisify(execFile)(windowsTar(), ['-a', '-c', '-f', target, '--exclude', 'thumbs', '--exclude', 'backups', '-C', dataDir(), '.'])
 }

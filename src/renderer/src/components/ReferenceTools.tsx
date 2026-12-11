@@ -156,7 +156,7 @@ export function ReferenceToolButtons({ up = true }: { up?: boolean }) {
             <div className="text-muted">Values: greys</div>
             <div className="flex gap-1">
               {LEVELS.map((n) => (
-                <button key={n} type="button" aria-pressed={view.levels === n} className={chip(view.levels === n)} onClick={() => set({ levels: n, values: true })}>
+                <button key={n} type="button" aria-label={`${n} greys`} aria-pressed={view.levels === n} className={chip(view.levels === n)} onClick={() => set({ levels: n, values: true })}>
                   {n}
                 </button>
               ))}
@@ -166,7 +166,7 @@ export function ReferenceToolButtons({ up = true }: { up?: boolean }) {
             <div className="text-muted">Simplify (blur first, like squinting)</div>
             <div className="flex gap-1">
               {SIMPLIFY.map((n) => (
-                <button key={n} type="button" aria-pressed={view.simplify === n} className={chip(view.simplify === n)} onClick={() => set({ simplify: n, values: true })}>
+                <button key={n} type="button" aria-label={n === 0 ? 'No simplifying' : `Simplify ${n}`} aria-pressed={view.simplify === n} className={chip(view.simplify === n)} onClick={() => set({ simplify: n, values: true })}>
                   {n === 0 ? 'Off' : n}
                 </button>
               ))}
@@ -177,7 +177,7 @@ export function ReferenceToolButtons({ up = true }: { up?: boolean }) {
             <div className="text-muted">Grid: {view.square ? 'square cells across the shorter side' : 'equal parts across and down'}</div>
             <div className="flex flex-wrap gap-1">
               {DIVISIONS.map((n) => (
-                <button key={n} type="button" aria-pressed={view.divisions === n} className={chip(view.divisions === n)} onClick={() => set({ divisions: n, grid: true })}>
+                <button key={n} type="button" aria-label={view.square ? `${n} square cells across` : `Grid ${n} by ${n}`} aria-pressed={view.divisions === n} className={chip(view.divisions === n)} onClick={() => set({ divisions: n, grid: true })}>
                   {view.square ? n : `${n}×${n}`}
                 </button>
               ))}
