@@ -397,6 +397,24 @@ export interface Settings {
   freeCapture?: boolean
   /** A free drawing session that is still going, so it survives a restart. */
   freeRun?: FreeRun
+  /** Values and Grid over references; see lib/referenceTools.ts. */
+  reference?: Partial<ReferenceView>
+}
+
+/** How references are shown: Values (grouped greys) and a Grid, with their options. */
+export interface ReferenceView {
+  values: boolean
+  /** How many greys, 2–5. */
+  levels: number
+  /** Blur before grouping, 0–3 (like squinting). */
+  simplify: number
+  grid: boolean
+  /** Parts across and down (equal parts), or cells across the shorter side (square). */
+  divisions: number
+  square: boolean
+  diagonals: boolean
+  gridColor: string
+  gridOpacity: number
 }
 
 /** A free drawing session in progress. Time is kept as timestamps, so pauses are exact. */

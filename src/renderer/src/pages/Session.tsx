@@ -3,6 +3,7 @@ import { Back, Float, Flip, Grey, Next, Pause, Play, Refresh, Stop } from '../co
 import { ProgressLine } from '../components/ProgressLine'
 import { Stage } from '../components/Stage'
 import { IconButton } from '../components/ui'
+import { ReferenceToolButtons } from '../components/ReferenceTools'
 import {
   back,
   restart,
@@ -206,6 +207,7 @@ export function Session() {
       <IconButton label="Greyscale (G)" active={grey} onClick={() => setGrey((v) => !v)}>
         <Grey size={17} />
       </IconButton>
+      <ReferenceToolButtons />
       <IconButton label={float.on ? 'Leave float mode' : 'Float on top'} active={float.on} onClick={() => setFloat({ on: !float.on })}>
         <Float size={17} />
       </IconButton>

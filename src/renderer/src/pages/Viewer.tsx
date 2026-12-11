@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { ArrowLeft, ArrowRight, Close, Float, Flip, Grey, Star } from '../components/Icons'
 import { Stage } from '../components/Stage'
 import { IconButton } from '../components/ui'
+import { ReferenceToolButtons } from '../components/ReferenceTools'
 import { assetMap, imagesIn, sortItems, type SortKey } from '../lib/library'
 import { useApp } from '../store'
 
@@ -87,6 +88,7 @@ export function Viewer({ entryId }: { entryId: string }) {
       <IconButton label="Greyscale (G)" active={grey} onClick={() => setGrey((v) => !v)}>
         <Grey size={17} />
       </IconButton>
+      <ReferenceToolButtons />
       <IconButton label={float.on ? 'Leave float mode' : 'Float on top'} active={float.on} onClick={() => setFloat({ on: !float.on })}>
         <Float size={17} />
       </IconButton>

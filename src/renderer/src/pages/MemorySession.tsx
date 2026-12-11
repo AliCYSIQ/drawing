@@ -4,6 +4,7 @@ import { Float, Flip, Grey, Pause, Play, Redo, Stop } from '../components/Icons'
 import { Compare, drawingSources, type DrawingSource } from '../components/Compare'
 import { ProgressLine } from '../components/ProgressLine'
 import { Stage } from '../components/Stage'
+import { ReferenceToolButtons } from '../components/ReferenceTools'
 import { Button, IconButton } from '../components/ui'
 import {
   canTryAgain,
@@ -266,6 +267,7 @@ export function MemorySession() {
           <IconButton label="Greyscale (G)" active={grey} onClick={() => setGrey((v) => !v)}>
             <Grey size={17} />
           </IconButton>
+          <ReferenceToolButtons />
         </>
       )}
       <IconButton label={float.on ? 'Leave float mode' : 'Float on top'} active={float.on} onClick={() => setFloat({ on: !float.on })}>

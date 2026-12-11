@@ -13,6 +13,7 @@ import { Settings } from './pages/Settings'
 import { Stats } from './pages/Stats'
 import { Viewer } from './pages/Viewer'
 import { useApp } from './store'
+import { ValueFilter } from './components/ReferenceTools'
 
 export function App() {
   const loaded = useApp((s) => s.loaded)
@@ -106,6 +107,7 @@ export function App() {
       )}
       <main className={`min-h-0 flex-1 ${fullBleed || view.name === 'review' ? 'overflow-hidden' : 'overflow-y-auto'}`}>{page}</main>
       <UpdateBanner />
+      <ValueFilter />
       {toast && (
         <div
           role="status"
