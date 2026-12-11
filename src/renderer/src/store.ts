@@ -42,7 +42,7 @@ export type View =
   | { name: 'history'; day?: string }
   | { name: 'settings' }
   | { name: 'session' }
-  | { name: 'review'; sessionId: string }
+  | { name: 'review'; sessionId: string; pose?: number }
 
 export interface Run {
   id: string
@@ -59,6 +59,8 @@ export interface Run {
   redoOf?: string
   /** Going on with the poses a stopped session left. */
   resumeOf?: string
+  /** Drawing earlier references again (then and now). */
+  revisit?: boolean
   returnTo: View
 }
 
@@ -137,7 +139,13 @@ interface State {
     challenge?: { challengeId: string; level: number }
     redoOf?: string
     resumeOf?: string
+    revisit?: boolean
   }): void
+  /**
+   * Draw references again, each with the time it had the last time, to
+   * compare then and now. `refs`: the earlier attempts (newest per reference).
+   */
+  startRevisit(refs: { imageId: string; imagePath: string; keptPath?: string; seconds: number }[]): void
   /** Go on with the poses a stopped session left; returns false when there is nothing left to draw. */
   resumeSession(id: string): boolean
   setEngine(engine: EngineState): void
@@ -446,7 +454,7 @@ export const useApp = create<State>((set, get) => ({
     void window.api.setFloat(next)
   },
 
-  startRun({ plan, slots, challenge, redoOf, resumeOf }) {
+  startRun({ plan, slots, challenge, redoOf, resumeOf, revisit }) {
     const now = Date.now()
     const restSeconds = plan.rest.enabled ? plan.rest.seconds : 0
     const returnTo = get().view.name === 'session' ? { name: 'practice' as const } : get().view
@@ -463,6 +471,7 @@ export const useApp = create<State>((set, get) => ({
         challenge,
         redoOf,
         resumeOf,
+        revisit,
         returnTo
       },
       view: { name: 'session' }
@@ -482,6 +491,15 @@ export const useApp = create<State>((set, get) => ({
     }
     get().startRun({ plan: { ...s.plan }, slots, resumeOf: s.id })
     return true
+  },
+
+  startRevisit(refs) {
+    if (!refs.length) return
+    const base = initialPlan(get().settings)
+    // Your usual rest and capture settings; always reviewed afterwards, where then and now show side by side.
+    const plan: SessionPlan = { ...base, mode: 'classic', boardIds: [], folderIds: [], count: refs.length, shuffle: false, review: true }
+    const slots = refs.map((r) => ({ imageId: r.imageId, imagePath: r.imagePath, fallbackPath: r.keptPath, seconds: r.seconds }))
+    get().startRun({ plan, slots, revisit: true })
   },
 
   setEngine(engine) {
@@ -562,6 +580,7 @@ export const useApp = create<State>((set, get) => ({
       ...(run.challenge ? { challenge: run.challenge } : {}),
       ...(run.redoOf ? { redoOf: run.redoOf } : {}),
       ...(run.resumeOf ? { resumeOf: run.resumeOf } : {}),
+      ...(run.revisit ? { revisit: true } : {}),
       // Stopped early: what it never reached, to resume later (challenge levels start over instead).
       ...(remaining.length && !run.challenge ? { remaining } : {})
     }
@@ -576,7 +595,7 @@ export const useApp = create<State>((set, get) => ({
       // A resumed session takes over what was left: the one it continued can't be resumed twice.
       sessions: [...get().sessions.map((s) => (s.id === run.resumeOf && s.remaining ? { ...s, remaining: undefined } : s)), record],
       challenges,
-      settings: run.challenge || run.redoOf || run.resumeOf ? get().settings : { ...get().settings, lastPlan: run.plan },
+      settings: run.challenge || run.redoOf || run.resumeOf || run.revisit ? get().settings : { ...get().settings, lastPlan: run.plan },
       view: run.plan.review && !opts.quiet ? { name: 'review', sessionId: record.id } : run.returnTo
     })
     // Keep a copy of each practiced reference so this session's history and

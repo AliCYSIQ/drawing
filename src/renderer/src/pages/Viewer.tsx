@@ -5,6 +5,7 @@ import { IconButton } from '../components/ui'
 import { ReferenceToolButtons } from '../components/ReferenceTools'
 import { assetMap, imagesIn, sortItems, type SortKey } from '../lib/library'
 import { useApp } from '../store'
+import { attemptsByReference } from '../lib/referenceHistory'
 
 /**
  * Look at the images of a folder without a timer; works in float mode next
@@ -19,6 +20,9 @@ export function Viewer({ entryId }: { entryId: string }) {
   const setLibrary = useApp((s) => s.setLibrary)
   const [flip, setFlip] = useState(false)
   const [grey, setGrey] = useState(false)
+  const sessions = useApp((s) => s.sessions)
+  const startRevisit = useApp((s) => s.startRevisit)
+  const byRef = useMemo(() => attemptsByReference(sessions), [sessions])
 
   const entry = library.images.find((i) => i.id === entryId)
   const assets = useMemo(() => assetMap(library.assets), [library.assets])
@@ -52,6 +56,9 @@ export function Viewer({ entryId }: { entryId: string }) {
   if (!entry || index < 0) return null
   const asset = assets.get(entry.assetId)
   const favorite = library.favoriteImages.includes(entry.assetId)
+  // Every time you drew this reference; the last one opens in Review, where all of them are listed.
+  const attempts = byRef.get(entry.assetId) ?? []
+  const last = attempts[attempts.length - 1]
   const toggleFavorite = () =>
     setLibrary((l) => ({
       ...l,
@@ -92,6 +99,30 @@ export function Viewer({ entryId }: { entryId: string }) {
       <IconButton label={float.on ? 'Leave float mode' : 'Float on top'} active={float.on} onClick={() => setFloat({ on: !float.on })}>
         <Float size={17} />
       </IconButton>
+      {last && (
+        <>
+          <span className="mx-1 h-5 w-px bg-line" />
+          <button
+            type="button"
+            className="h-9 rounded-md px-2.5 text-[13px] text-muted hover:bg-raised hover:text-ink"
+            title="Open your last drawing of it in Review, with every earlier one"
+            onClick={() => {
+              if (float.on) setFloat({ on: false })
+              go({ name: 'review', sessionId: last.session.id, pose: last.index })
+            }}
+          >
+            Drawn {attempts.length}×
+          </button>
+          <button
+            type="button"
+            className="h-9 rounded-md px-2.5 text-[13px] text-blue hover:bg-raised"
+            title={`Draw it again with the same time as last time (${last.pose.plannedSeconds ? `${last.pose.plannedSeconds} s` : 'no timer'}), then compare`}
+            onClick={() => startRevisit([{ imageId: entry.assetId, imagePath: asset?.path ?? last.pose.imagePath, keptPath: last.pose.keptPath, seconds: last.pose.plannedSeconds }])}
+          >
+            Draw again
+          </button>
+        </>
+      )}
       <span className="mx-1 h-5 w-px bg-line" />
       <IconButton label="Back to the folder (Esc)" onClick={close}>
         <Close size={17} />

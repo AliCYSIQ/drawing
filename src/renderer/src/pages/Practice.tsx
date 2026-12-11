@@ -17,6 +17,8 @@ import { assetMap, childFolders, planFolderIds, poolFor } from '../lib/library'
 import { currentStreak, dayKey, minutesByDay, recentMistakes } from '../lib/stats'
 import { CaptureSetup } from '../components/Capture'
 import { lastResumable } from '../lib/resume'
+import { dueRevisits, upcomingRevisits } from '../lib/referenceHistory'
+import { thumbUrl } from '@shared/api'
 import { LinkedFiles } from '../components/LinkedFiles'
 import { availablePool, captureTargetOf, initialPlan, uid, useApp } from '../store'
 
@@ -117,6 +119,7 @@ function ReferenceSetup() {
     <div className="grid grid-cols-[minmax(0,1fr)_clamp(300px,24vw,380px)] gap-10">
       <section aria-label="Session setup" className="min-w-0">
         <ResumeBanner />
+        <RevisitBanner />
         <h1 className="pb-4 text-[22px] font-semibold tracking-[-0.01em]">What do you want to draw?</h1>
         <FolderPicker value={plan.folderIds ?? []} onChange={(folderIds) => setPlan({ boardIds: [], folderIds })} />
 
@@ -444,6 +447,51 @@ function FreeSetup() {
           {needsRegion && <p className="mt-2.5 text-[12.5px] text-muted">Choose the window to capture first, or turn capture off.</p>}
         </div>
       </aside>
+    </div>
+  )
+}
+
+/** References you marked "revisit later" whose day has come: draw them again with the time they had. */
+function RevisitBanner() {
+  const sessions = useApp((s) => s.sessions)
+  const assets = useApp((s) => s.library.assets)
+  const startRevisit = useApp((s) => s.startRevisit)
+  const now = Date.now()
+  const due = useMemo(() => dueRevisits(sessions, now), [sessions]) // eslint-disable-line react-hooks/exhaustive-deps
+  const upcoming = useMemo(() => upcomingRevisits(sessions, now), [sessions]) // eslint-disable-line react-hooks/exhaustive-deps
+  const paths = useMemo(() => assetMap(assets), [assets])
+  if (!due.length && !upcoming.length) return null
+  const next = upcoming[0]?.pose.revisitAt
+  return (
+    <div role="region" aria-label="References to revisit" className="mb-6 flex flex-wrap items-center gap-3 rounded-lg bg-surface px-4 py-3 ring-1 ring-line">
+      {due.length > 0 && (
+        <span className="flex -space-x-2">
+          {due.slice(0, 5).map((a) => (
+            <img key={a.pose.imageId} src={thumbUrl(paths.get(a.pose.imageId)?.path ?? a.pose.imagePath, 96, a.pose.keptPath)} alt="" className="h-10 w-8 rounded object-cover ring-2 ring-surface" />
+          ))}
+        </span>
+      )}
+      <div className="mr-auto min-w-0">
+        <div className="font-semibold">
+          {due.length ? `${due.length} ${due.length === 1 ? 'reference' : 'references'} to revisit` : 'Nothing to revisit today'}
+        </div>
+        <div className="text-[12.5px] text-muted">
+          {due.length ? 'Draw them again with the same time, then compare with your earlier drawing.' : ''}
+          {upcoming.length ? `${due.length ? ' ' : ''}${upcoming.length} more later, the next on ${new Date(next!).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}.` : ''}
+        </div>
+      </div>
+      {due.length > 0 && (
+        <Button
+          tone="primary"
+          onClick={() =>
+            startRevisit(
+              due.map((a) => ({ imageId: a.pose.imageId, imagePath: paths.get(a.pose.imageId)?.path ?? a.pose.imagePath, keptPath: a.pose.keptPath, seconds: a.pose.plannedSeconds }))
+            )
+          }
+        >
+          Revisit now
+        </Button>
+      )}
     </div>
   )
 }

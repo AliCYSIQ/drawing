@@ -30,7 +30,8 @@ const KINDS: { value: SessionKind; label: string }[] = [
   { value: 'memory', label: 'Memory' },
   { value: 'free', label: 'Free drawing' },
   { value: 'challenge', label: 'Challenge' },
-  { value: 'redo', label: 'Redo' }
+  { value: 'redo', label: 'Redo' },
+  { value: 'revisit', label: 'Revisit' }
 ]
 const HAS: { value: HasFilter; label: string }[] = [
   { value: 'notes', label: 'Notes' },

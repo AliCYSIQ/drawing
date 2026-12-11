@@ -11,6 +11,7 @@ import { Camera, Link, Pen, Redo, Trash } from './Icons'
 export function describeSession(s: SessionRecord, challengeName?: string): string {
   if (s.challenge) return `${challengeName ?? 'Challenge'}, level ${s.challenge.level + 1}`
   if (s.redoOf) return 'Redo of flagged poses'
+  if (s.revisit) return `Revisit: ${s.poses.length} ${s.poses.length === 1 ? 'reference' : 'references'} drawn again`
   if (s.plan.mode === 'free') return 'Free drawing'
   if (s.plan.mode === 'relaxed') return 'Relaxed, no timer'
   if (s.plan.mode === 'memory') {
