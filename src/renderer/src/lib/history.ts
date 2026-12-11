@@ -4,7 +4,7 @@
 import type { Challenge, Folder, SessionRecord, Skill } from '@shared/types'
 import { knownSkill } from './skills'
 
-export type SessionKind = 'classic' | 'class' | 'relaxed' | 'memory' | 'free' | 'challenge' | 'redo'
+export type SessionKind = 'classic' | 'class' | 'relaxed' | 'memory' | 'free' | 'challenge' | 'redo' | 'revisit'
 export type HasFilter = 'notes' | 'drawings' | 'marks' | 'flagged' | 'links'
 export type DateRange = 'all' | '7d' | '30d' | 'year'
 
@@ -32,6 +32,7 @@ export function isFiltered(f: HistoryFilter): boolean {
 export function sessionKind(s: SessionRecord): SessionKind {
   if (s.challenge) return 'challenge'
   if (s.redoOf) return 'redo'
+  if (s.revisit) return 'revisit'
   return s.plan.mode
 }
 

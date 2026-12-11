@@ -92,7 +92,7 @@ export function App() {
       page = free ? <FreeSession /> : run?.memory ? <MemorySession /> : <Session />
       break
     case 'review':
-      page = <Review sessionId={view.sessionId} />
+      page = <Review key={`${view.sessionId}:${view.pose ?? 0}`} sessionId={view.sessionId} pose={view.pose} />
       break
   }
 

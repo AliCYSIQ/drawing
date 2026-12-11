@@ -271,6 +271,8 @@ export interface PoseResult {
   studyMs?: number
   /** A smaller copy of the reference kept by the app; shown if the original is gone. */
   keptPath?: string
+  /** "Revisit later": from this day (ms) the reference is offered again on Practice, until you draw it again. */
+  revisitAt?: number
 }
 
 export interface SessionRecord {
@@ -303,6 +305,8 @@ export interface SessionRecord {
   remaining?: RemainingPose[]
   /** This session went on with the poses another session left (its id). */
   resumeOf?: string
+  /** Drawing earlier references again, to compare with how you drew them then. */
+  revisit?: boolean
   /** Files you linked to the session, e.g. the Clip Studio file you drew in. Optional. */
   links?: LinkedFile[]
 }

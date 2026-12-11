@@ -8,6 +8,8 @@ import { formatDuration, formatSeconds } from '../lib/schedule'
 import { filesInUse, removeSource, renameSource } from '../lib/review'
 import { canResume } from '../lib/resume'
 import { LinkedFiles } from '../components/LinkedFiles'
+import { OverTime, timeLine } from '../components/OverTime'
+import { ago, attemptKey, attemptsByReference, earlierAttempts, type Attempt } from '../lib/referenceHistory'
 import { knownSkill } from '../lib/skills'
 import { mistakeSummary } from '../lib/stats'
 import { useApp } from '../store'
@@ -22,25 +24,16 @@ function uniqueBy<T>(list: T[], key: (x: T) => string): T[] {
   return list.filter((x) => (seen.has(key(x)) ? false : (seen.add(key(x)), true)))
 }
 
-/** Earlier tries at the same reference: memory-mode attempts before this one, or the pose a redo came from. */
-function earlierTries(session: SessionRecord, pose: PoseResult, original?: SessionRecord): DrawingSource[] {
-  const first = (p: PoseResult, label: string): DrawingSource[] => {
-    const s = drawingSources(p)[0]
-    return s ? [{ ...s, label }] : []
-  }
-  if (pose.attempt) {
-    return session.poses
-      .filter((p) => p.imageId === pose.imageId && (p.attempt ?? 0) < pose.attempt!)
-      .flatMap((p) => first(p, `Try ${p.attempt}`))
-  }
-  const before = original?.poses.find((p) => p.imageId === pose.imageId)
-  return before ? first(before, 'Earlier try') : []
+/** An earlier drawing as a read-only pane: its first picture (capture or photo) with the marks on it. */
+function earlierPane(a: Attempt, label: string): DrawingSource[] {
+  const s = drawingSources(a.pose, a.session.pagePhotos, a.session.labels)[0]
+  return s ? [{ ...s, label }] : []
 }
 
-export function Review({ sessionId }: { sessionId: string }) {
+export function Review({ sessionId, pose }: { sessionId: string; pose?: number }) {
   const session = useApp((s) => s.sessions.find((x) => x.id === sessionId))
   if (session?.plan.mode === 'free') return <FreeReview session={session} />
-  return <PoseReview sessionId={sessionId} />
+  return <PoseReview sessionId={sessionId} startAt={pose} />
 }
 
 /** Asks before a capture or photo is removed; Undo still works afterwards. */
@@ -74,7 +67,7 @@ function ConfirmRemove({ source, onRemove, onCancel }: { source: DrawingSource; 
   )
 }
 
-function PoseReview({ sessionId }: { sessionId: string }) {
+function PoseReview({ sessionId, startAt = 0 }: { sessionId: string; startAt?: number }) {
   const session = useApp((s) => s.sessions.find((x) => x.id === sessionId))
   const [confirmRemove, setConfirmRemove] = useState<DrawingSource | null>(null)
   const sessions = useApp((s) => s.sessions)
@@ -84,13 +77,11 @@ function PoseReview({ sessionId }: { sessionId: string }) {
   const startRun = useApp((s) => s.startRun)
   const notify = useApp((s) => s.notify)
   const skills = useApp((s) => s.skills)
-  const [i, setI] = useState(0)
+  const [i, setI] = useState(startAt)
   const [summary, setSummary] = useState(false)
-
-  const original = useMemo(
-    () => (session?.redoOf ? sessions.find((s) => s.id === session.redoOf) : undefined),
-    [session, sessions]
-  )
+  // Which earlier drawing of the reference shows next to this one, per pose (null: none).
+  const [compare, setCompare] = useState<Record<number, string | null>>({})
+  const byRef = useMemo(() => attemptsByReference(sessions), [sessions])
 
   const count = session?.poses.length ?? 0
   const pose = session?.poses[Math.min(i, count - 1)]
@@ -124,6 +115,23 @@ function PoseReview({ sessionId }: { sessionId: string }) {
   }
 
   const flagged = session.poses.filter((p) => p.redo)
+
+  // This reference over time: every attempt, the earlier ones, and which one is shown (then and now).
+  const attempts = byRef.get(pose.imageId) ?? []
+  const selfKey = `${session.id}:${i}`
+  const earlier = earlierAttempts(attempts, session.id, i)
+  const fromOtherSessions = earlier.filter((a) => a.session.id !== session.id && drawingSources(a.pose, a.session.pagePhotos).length)
+  // Redoing or revisiting: show the drawing it went back to (the newest earlier one) unless you chose otherwise.
+  const compareKey =
+    compare[i] !== undefined ? compare[i] : session.redoOf || session.revisit ? (fromOtherSessions.length ? attemptKey(fromOtherSessions[fromOtherSessions.length - 1]) : null) : null
+  const compared = earlier.find((a) => attemptKey(a) === compareKey)
+  const earlierShown: DrawingSource[] = [
+    // Memory mode: the tries before this one in the same session, as always.
+    ...(pose.attempt ? earlier.filter((a) => a.session.id === session.id && a.pose.attempt).flatMap((a) => earlierPane(a, `Try ${a.pose.attempt}`)) : []),
+    ...(compared && compared.session.id !== session.id
+      ? earlierPane(compared, `Then: ${new Date(compared.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, ${ago(compared.at, Date.now())} (${timeLine(compared.pose)})`)
+      : [])
+  ]
 
   const finish = () => {
     updateSession(session.id, (s) => ({ ...s, reviewed: true }))
@@ -269,7 +277,7 @@ function PoseReview({ sessionId }: { sessionId: string }) {
           referencePath={pose.imagePath}
           referenceFallback={pose.keptPath}
           sources={drawingSources(pose, session.pagePhotos, session.labels)}
-          earlier={earlierTries(session, pose, original)}
+          earlier={earlierShown}
           marks={pose.marks ?? {}}
           onMarks={setMarks}
           onAddPhotos={addPosePhotos}
@@ -337,6 +345,16 @@ function PoseReview({ sessionId }: { sessionId: string }) {
               <span className="block text-[12px] opacity-75">Key R. Flagged poses go into “Redo flagged”.</span>
             </span>
           </button>
+
+          <OverTime
+            attempts={attempts}
+            selfKey={selfKey}
+            earlier={new Set(earlier.map(attemptKey))}
+            compareKey={compareKey}
+            onCompare={(key) => setCompare((c) => ({ ...c, [i]: key }))}
+            pose={pose}
+            onRevisit={(revisitAt) => updatePose(session.id, i, { revisitAt })}
+          />
 
           <LinkedFiles links={session.links ?? []} update={(fn) => updateSession(session.id, (s) => ({ ...s, links: fn(s.links ?? []) }))} />
 
