@@ -28,6 +28,8 @@ import { planFolderIds, tidyAssets, type Item, type Lib } from './lib/library'
 import { createMemory, memoryStop, type MemoryState } from './lib/memoryEngine'
 import { allSessionFiles } from './lib/review'
 import { canResume, remainingPoses, remainingRefs, resumeSlots } from './lib/resume'
+import { SessionSaver } from './lib/sessionSaves'
+import { joinMarks, marksFileName } from '@shared/marks'
 import { findSkill, normalizeSkillName, withoutSkill } from './lib/skills'
 import { activeMs, createEngine, stop, type EngineState, type Slot } from './lib/sessionEngine'
 
@@ -181,14 +183,20 @@ export const useApp = create<State>((set, get) => ({
     if (initStarted) return
     initStarted = true
     const api = window.api
-    const [library, sessions, challenges, presets, skills, saved] = await Promise.all([
+    const [library, savedSessions, marksFiles, challenges, presets, skills, saved] = await Promise.all([
       api.load<LibraryData>('library'),
       api.load<SessionRecord[]>('sessions'),
+      api.loadMarks(),
       api.load<Challenge[]>('challenges'),
       api.load<Preset[]>('presets'),
       api.load<Skill[]>('skills'),
       api.load<Settings>('settings')
     ])
+    // Review marks live in their own files (data/marks); back on their poses here.
+    const sessions = Array.isArray(savedSessions)
+      ? savedSessions.map((s) => joinMarks(s, marksFiles?.[marksFileName(s.id).slice(0, -5)]))
+      : savedSessions
+    if (Array.isArray(sessions)) sessionSaver.prime(sessions)
     const settings: Settings = {
       ...DEFAULT_SETTINGS,
       // First run on a large monitor (e.g. 2560 px at 100% Windows scaling):
@@ -720,29 +728,41 @@ export function availablePool(state: Pick<State, 'missing'>, pool: ImageRef[]): 
   return pool.filter((i) => !gone.has(i.id))
 }
 
-// Save each part shortly after it changes.
-const timers = new Map<StoreName, ReturnType<typeof setTimeout>>()
-const waiting = new Map<StoreName, unknown>()
-function persist(name: StoreName, data: unknown): void {
-  clearTimeout(timers.get(name))
-  waiting.set(name, data)
+// Save each part shortly after it changes. Keys are store names, or
+// "marks:<session id>" for a session's marks file.
+const timers = new Map<string, ReturnType<typeof setTimeout>>()
+const waiting = new Map<string, () => Promise<void>>()
+function later(key: string, write: () => Promise<void>): void {
+  clearTimeout(timers.get(key))
+  waiting.set(key, write)
   timers.set(
-    name,
+    key,
     setTimeout(() => {
-      timers.delete(name)
-      waiting.delete(name)
-      void window.api.save(name, data)
+      timers.delete(key)
+      waiting.delete(key)
+      void write()
     }, 250)
   )
+}
+function persist(name: StoreName, data: unknown): void {
+  later(name, () => window.api.save(name, data))
+}
+
+/** sessions.json only when more than marks changed; each changed session's marks file on its own. */
+const sessionSaver = new SessionSaver()
+function persistSessions(sessions: SessionRecord[]): void {
+  const w = sessionSaver.next(sessions)
+  if (w.sessions) persist('sessions', w.sessions)
+  for (const [id, file] of w.marks) later(`marks:${id}`, () => window.api.saveMarks(id, file))
 }
 
 /** Save everything that is still waiting, now (before the app closes or updates). */
 export async function flushSaves(): Promise<void> {
   const jobs: Promise<void>[] = []
-  for (const [name, data] of waiting) {
-    clearTimeout(timers.get(name))
-    timers.delete(name)
-    jobs.push(window.api.save(name, data))
+  for (const [key, write] of waiting) {
+    clearTimeout(timers.get(key))
+    timers.delete(key)
+    jobs.push(write())
   }
   waiting.clear()
   await Promise.allSettled(jobs)
@@ -751,7 +771,7 @@ export async function flushSaves(): Promise<void> {
 useApp.subscribe((state, prev) => {
   if (!state.loaded || !prev.loaded) return
   if (state.library !== prev.library) persist('library', state.library)
-  if (state.sessions !== prev.sessions) persist('sessions', state.sessions)
+  if (state.sessions !== prev.sessions) persistSessions(state.sessions)
   if (state.challenges !== prev.challenges) persist('challenges', state.challenges)
   if (state.presets !== prev.presets) persist('presets', state.presets)
   if (state.skills !== prev.skills) persist('skills', state.skills)

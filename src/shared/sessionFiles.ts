@@ -16,8 +16,8 @@ export interface SessionFileUse {
 
 export interface Listing {
   /** captures/<folder>/<file>, photos/<folder>/<file>, kept/<file>. */
-  root: 'captures' | 'photos' | 'kept'
-  /** Folder name inside captures or photos; none for kept. */
+  root: 'captures' | 'photos' | 'kept' | 'marks'
+  /** Folder name inside captures or photos; for marks, the session id the file is named after; none for kept. */
   folder?: string
   path: string
 }
@@ -43,6 +43,7 @@ export function unusedSessionFiles(files: Listing[], use: SessionFileUse): strin
   const images = new Set((use.imageIds ?? []).map((id) => `kept/${safeName(id).toLowerCase()}.jpg`))
   return files
     .filter((f) => {
+      if (f.root === 'marks') return f.folder === undefined || !ids.has(f.folder)
       if (paths.has(tail(f.path))) return false
       if (f.root === 'kept' && images.has(tail(f.path))) return false
       if (f.root !== 'kept' && f.folder !== undefined && ids.has(f.folder)) return false

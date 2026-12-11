@@ -1,6 +1,8 @@
 import { app } from 'electron'
 import { execFile } from 'node:child_process'
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { marksFileName } from '@shared/marks'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import type { StoreName } from '@shared/types'
@@ -41,6 +43,49 @@ export function save(name: StoreName, data: unknown): Promise<void> {
   const prev = queues.get(name) ?? Promise.resolve()
   const next = prev.catch(() => {}).then(() => writeAtomic(file(name), JSON.stringify(data)))
   queues.set(name, next)
+  return next
+}
+
+/**
+ * Review marks: one file per session in data/marks (see src/shared/marks.ts).
+ * All of them are read at startup, by session id; a damaged one is set aside
+ * like a damaged store file.
+ */
+export async function loadAllMarks(): Promise<Record<string, unknown>> {
+  const dir = dataDir('marks')
+  if (!existsSync(dir)) return {}
+  const out: Record<string, unknown> = {}
+  const names = (await readdir(dir)).filter((n) => n.endsWith('.json'))
+  await Promise.all(
+    names.map(async (n) => {
+      const path = join(dir, n)
+      try {
+        out[n.slice(0, -5)] = JSON.parse(await readFile(path, 'utf8'))
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code === 'ENOENT') return
+        await rename(path, `${path}.corrupt-${Date.now()}`).catch(() => {})
+      }
+    })
+  )
+  return out
+}
+
+const marksQueues = new Map<string, Promise<void>>()
+
+/** Save one session's marks; null removes its file (no marks left). One write at a time per file. */
+export function saveMarks(sessionId: string, data: unknown): Promise<void> {
+  const name = marksFileName(String(sessionId))
+  if (name === '.json') return Promise.resolve()
+  const path = dataDir('marks', name)
+  const prev = marksQueues.get(name) ?? Promise.resolve()
+  const next = prev
+    .catch(() => {})
+    .then(async () => {
+      if (data === null) return rm(path, { force: true })
+      await mkdir(dataDir('marks'), { recursive: true })
+      return writeAtomic(path, JSON.stringify(data))
+    })
+  marksQueues.set(name, next)
   return next
 }
 

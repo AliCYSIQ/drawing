@@ -6,8 +6,9 @@
  * 4 = v0.3: one folder tree. Collections became folders, images are entries
  *     in folders, and what an image is (its asset) is kept apart from where
  *     it sits in the library.
+ * 5 = v0.4: review marks moved out of sessions.json into data/marks/<id>.json.
  */
-export const SCHEMA_VERSION = 4
+export const SCHEMA_VERSION = 5
 
 import type { CaptureWindow } from './capture'
 

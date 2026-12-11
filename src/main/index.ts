@@ -29,7 +29,7 @@ import {
 } from './library'
 import { log, logFile, recentLog } from './log'
 import { backupsDir, listBackups, resetData, restoreBackup, restoreZip, savesFrozen, unfreezeSaves } from './reset'
-import { dataDir, exportZip, load, save } from './store'
+import { dataDir, exportZip, load, loadAllMarks, save, saveMarks } from './store'
 import { migrateDataDir } from './migrate'
 import { cleanSessionFiles, type SessionFileUse } from './sessionFiles'
 import { attachUpdater, checkForUpdates, getUpdateStatus, installUpdate, releasesUrl } from './updater'
@@ -153,6 +153,8 @@ function registerIpc(): void {
   handle('store:load', (name: StoreName) => load(name))
   // During a reset or restore the page's saves would write old data back.
   handle('store:save', (name: StoreName, data: unknown) => (savesFrozen() ? undefined : save(name, data)))
+  handle('marks:loadAll', () => loadAllMarks())
+  handle('marks:save', (sessionId: string, data: unknown) => (savesFrozen() ? undefined : saveMarks(sessionId, data)))
 
   handle('library:pickFolder', async () => {
     const r = await dialog.showOpenDialog(main!, { properties: ['openDirectory'] })

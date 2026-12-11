@@ -28,6 +28,10 @@ export interface Api {
   hashFiles(paths: string[]): Promise<(string | null)[]>
   /** Which of these files no longer exist. */
   missingFiles(paths: string[]): Promise<string[]>
+  /** Every session's review marks file, by session id (see shared/marks.ts). */
+  loadMarks(): Promise<Record<string, unknown>>
+  /** Save one session's marks; null removes them. */
+  saveMarks(sessionId: string, data: unknown): Promise<void>
   /** Choose a file to link to a session (starting near `current`); null when cancelled. */
   pickLinkedFile(current?: string): Promise<string | null>
   /** Open a linked file in its own app; returns a message when it can't. */

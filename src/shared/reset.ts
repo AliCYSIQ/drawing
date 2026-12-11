@@ -5,7 +5,7 @@ export type ResetPart = 'history' | 'library' | 'skills' | 'presets' | 'settings
 
 export const RESET_PARTS: Record<ResetPart, { files: string[]; dirs: string[] }> = {
   /** Sessions and everything attached to them; challenge progress is reset separately. */
-  history: { files: ['sessions.json'], dirs: ['captures', 'photos', 'kept'] },
+  history: { files: ['sessions.json'], dirs: ['captures', 'photos', 'kept', 'marks'] },
   /** Collections, folders, favorites, and the images the app stored (pasted, Pinterest). Linked folders on disk are never touched. */
   library: { files: ['boards.json', 'library.json'], dirs: ['collections', 'cache'] },
   skills: { files: ['skills.json'], dirs: [] },

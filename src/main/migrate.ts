@@ -10,7 +10,8 @@
 import { copyFile, mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { SCHEMA_VERSION } from '@shared/types'
+import { SCHEMA_VERSION, type SessionRecord } from '@shared/types'
+import { countMarks, joinMarks, marksFileName, splitMarks } from '@shared/marks'
 
 type Json = Record<string, unknown>
 /** All JSON stores by name (without .json); missing ones are absent. */
@@ -219,6 +220,57 @@ export function checkLibraryV4(boards: unknown, library: unknown): string | null
   return null
 }
 
+/**
+ * v4 → v5: review marks move out of sessions.json into one file per session
+ * (data/marks/<id>.json; see src/shared/marks.ts). Returned as extra entries
+ * named "marks/<id>". Every session's strokes and points are checked against
+ * the original before anything is written.
+ */
+export function marksOutOfSessions(files: DataFiles): DataFiles {
+  const sessions = files.sessions
+  if (!Array.isArray(sessions)) return files
+  const out: DataFiles = { ...files }
+  const names = new Set<string>()
+  const stripped = sessions.map((raw: unknown) => {
+    const s = raw as SessionRecord
+    if (!s || typeof s !== 'object' || typeof s.id !== 'string' || !Array.isArray(s.poses)) return raw
+    const { record, file } = splitMarks(s)
+    const name = marksFileName(s.id)
+    if (file) {
+      if (names.has(name)) throw new Error(`two sessions would share the marks file ${name}`)
+      names.add(name)
+      out[`marks/${name.slice(0, -5)}`] = file
+    }
+    const problem = sameMarks(s, joinMarks(record, file))
+    if (problem) throw new Error(`Marks update stopped: session ${s.id}: ${problem}`)
+    return record
+  })
+  out.sessions = stripped
+  return out
+}
+
+/** Whether two versions of a session hold the same marks (points within the stored precision). */
+function sameMarks(a: SessionRecord, b: SessionRecord): string | null {
+  const ca = countMarks(a)
+  const cb = countMarks(b)
+  if (ca.strokes !== cb.strokes || ca.points !== cb.points) return `${ca.strokes} strokes / ${ca.points} points became ${cb.strokes} / ${cb.points}`
+  for (let i = 0; i < a.poses.length; i++) {
+    for (const [key, list] of Object.entries(a.poses[i].marks ?? {})) {
+      if (!Array.isArray(list) || !list.length) continue
+      const other = b.poses[i]?.marks?.[key] ?? []
+      const left = list.map((s) => s.filter((q) => q && Number.isFinite(q.x) && Number.isFinite(q.y))).filter((s) => s.length)
+      if (left.length !== other.length) return `pose ${i + 1}: strokes differ`
+      for (let k = 0; k < left.length; k++) {
+        if (left[k].length !== other[k].length) return `pose ${i + 1}: a stroke lost points`
+        for (let j = 0; j < left[k].length; j++) {
+          if (Math.abs(left[k][j].x - other[k][j].x) > 1e-4 || Math.abs(left[k][j].y - other[k][j].y) > 1e-4) return `pose ${i + 1}: a point moved`
+        }
+      }
+    }
+  }
+  return null
+}
+
 const STEPS: Record<number, (files: DataFiles, env: MigrateEnv) => DataFiles> = {
   1: (files) => ({ ...files, boards: boardsV1toV2(files.boards) }),
   2: (files) => ({ ...files, ...shortcutsToCopies(files.boards, files.library) }),
@@ -228,7 +280,8 @@ const STEPS: Record<number, (files: DataFiles, env: MigrateEnv) => DataFiles> = 
     if (problem) throw new Error(`Library update stopped: ${problem}`)
     // boards.json is left as it was; the app no longer reads it.
     return { ...files, library }
-  }
+  },
+  4: (files) => marksOutOfSessions(files)
 }
 
 /**
@@ -283,8 +336,9 @@ export async function migrateDataDir(dir: string, now = new Date()): Promise<Mig
   // Worked out in memory and checked first: a failed step writes nothing.
   const migrated = migrateFiles(files, version, { dataDir: dir, exists: existsSync })
   const changed = Object.entries(migrated).filter(
-    ([name, data]) => data !== undefined && (name === 'settings' || name in files || name === 'library') && data !== files[name]
+    ([name, data]) => data !== undefined && (name === 'settings' || name in files || name === 'library' || name.startsWith('marks/')) && data !== files[name]
   )
+  if (changed.some(([name]) => name.startsWith('marks/'))) await mkdir(join(dir, 'marks'), { recursive: true })
   // Every file is written next to the old one first, then swapped in. The
   // settings (which hold the version) go last, so a migration cut short runs
   // again at the next start; its steps notice work that is already done.

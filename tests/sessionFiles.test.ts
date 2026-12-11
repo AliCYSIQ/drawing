@@ -45,6 +45,11 @@ describe('unusedSessionFiles', () => {
     expect(unusedSessionFiles([kept('abc123.jpg'), kept('zzz.jpg')], { ids: [], paths: [], imageIds: ['abc123'] })).toEqual([`${D}\\kept\\zzz.jpg`])
   })
 
+  it('removes marks files of sessions that are gone, keeps the others', () => {
+    const m = (id: string): Listing => ({ root: 'marks', folder: id, path: `${D}\\marks\\${id}.json` })
+    expect(unusedSessionFiles([m('s1'), m('gone')], { ids: ['s1'], paths: [] })).toEqual([`${D}\\marks\\gone.json`])
+  })
+
   it('ignores case, as Windows does', () => {
     expect(unusedSessionFiles([kept('A.jpg')], { ids: [], paths: [`${D.toUpperCase()}\\KEPT\\a.JPG`] })).toEqual([])
   })
