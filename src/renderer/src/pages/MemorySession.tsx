@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { MISTAKES, type Stroke } from '@shared/types'
+import type { Stroke } from '@shared/types'
+import { mistakeList, tagsFor } from '../lib/mistakes'
 import { Float, Flip, Grey, Pause, Play, Redo, Stop } from '../components/Icons'
 import { Compare, drawingSources, type DrawingSource } from '../components/Compare'
 import { ProgressLine } from '../components/ProgressLine'
@@ -339,7 +340,7 @@ function Reveal({ leave }: { leave: (fn: (s: MemoryState, now: number) => Memory
           </div>
         </div>
         <div className="flex flex-wrap gap-1.5">
-          {MISTAKES.filter((mk) => mk !== 'ran out of time').map((mk) => (
+          {tagsFor(mistakeList(useApp.getState().settings).filter((mk) => mk !== 'ran out of time'), result.mistakes).map((mk) => (
             <button
               key={mk}
               type="button"
@@ -367,7 +368,7 @@ function Reveal({ leave }: { leave: (fn: (s: MemoryState, now: number) => Memory
         <div className="mt-auto grid gap-2">
           {again && (
             <Button tone="primary" className="h-11" onClick={() => leave(memoryAgain)}>
-              <Redo size={16} /> Draw it again from memory (Enter)
+              <Redo size={16} /> {m.restudy ? 'Study it again, then draw (Enter)' : 'Draw it again from memory (Enter)'}
             </Button>
           )}
           <Button tone={again ? 'quiet' : 'primary'} className="h-11" onClick={() => leave(memoryNextRef)}>

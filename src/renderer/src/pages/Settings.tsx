@@ -6,6 +6,7 @@ import { Backups, StartOver } from '../components/StartOver'
 import { UpdatesField } from '../components/UpdatesField'
 import { Button, Field, IconButton, PageHeader, Segmented, Toggle } from '../components/ui'
 import { findSkill, normalizeSkillName } from '../lib/skills'
+import { mistakeList, normalizeTag, renameTag, tagUse } from '../lib/mistakes'
 import { CaptureSetup } from '../components/Capture'
 import { useApp } from '../store'
 
@@ -100,6 +101,10 @@ export function Settings() {
 
         <Field label="Skills" hint="Things you practice. A session, preset or challenge can count toward one, and Stats show time and sessions per skill.">
           <SkillList />
+        </Field>
+
+        <Field label="Mistake tags" hint="What Review offers under “What went wrong?” (keys 1–9 for the first nine). Renaming a tag renames it on every pose; removing one keeps it on the poses that have it.">
+          <MistakeTagList />
         </Field>
 
         <Field label="Timer" hint="Some find a counting clock stressful; the line at the bottom still shows how much time is left.">
@@ -302,6 +307,123 @@ function SkillList() {
         </Button>
       </form>
     </div>
+  )
+}
+
+/** Your mistake tags: rename in place (on every pose too), move up, remove, add, or go back to the built-in list. */
+function MistakeTagList() {
+  const settings = useApp((s) => s.settings)
+  const sessions = useApp((s) => s.sessions)
+  const updateSettings = useApp((s) => s.updateSettings)
+  const notify = useApp((s) => s.notify)
+  const list = mistakeList(settings)
+  const [text, setText] = useState('')
+  const save = (next: string[]) => updateSettings({ mistakeTags: next })
+
+  const rename = (from: string, raw: string): boolean => {
+    const to = normalizeTag(raw)
+    if (!to) return false
+    if (to !== from && list.includes(to)) {
+      notify(`There's already a tag called “${to}”. Remove one of them instead.`)
+      return false
+    }
+    save(list.map((t) => (t === from ? to : t)))
+    useApp.setState({ sessions: renameTag(useApp.getState().sessions, from, to) })
+    return true
+  }
+  const remove = (tag: string) => {
+    const at = list.indexOf(tag)
+    save(list.filter((t) => t !== tag))
+    notify(`Removed “${tag}” from the list. Poses tagged with it keep it.`, {
+      label: 'Undo',
+      run: () => {
+        const now = mistakeList(useApp.getState().settings)
+        if (now.includes(tag)) return
+        const next = now.slice()
+        next.splice(Math.min(at, next.length), 0, tag)
+        updateSettings({ mistakeTags: next })
+      }
+    })
+  }
+  const up = (i: number) => {
+    if (i <= 0) return
+    const next = list.slice()
+    ;[next[i - 1], next[i]] = [next[i], next[i - 1]]
+    save(next)
+  }
+  const add = () => {
+    const tag = normalizeTag(text)
+    if (!tag) return
+    if (list.includes(tag)) return notify(`“${tag}” is in the list already.`)
+    save([...list, tag])
+    setText('')
+  }
+  const isDefault = !settings.mistakeTags
+
+  return (
+    <div className="grid gap-2">
+      {list.map((t, i) => {
+        const used = tagUse(sessions, t)
+        return (
+          <div key={t} className="flex flex-wrap items-center gap-2">
+            <span className="tnum w-5 text-right text-[12.5px] text-muted">{i < 9 ? i + 1 : ''}</span>
+            <TagName tag={t} onRename={(name) => rename(t, name)} />
+            <span className="tnum w-20 text-[12.5px] text-muted">
+              {used} {used === 1 ? 'pose' : 'poses'}
+            </span>
+            <IconButton label={`Move ${t} up`} disabled={i === 0} onClick={() => up(i)}>
+              <span aria-hidden="true">↑</span>
+            </IconButton>
+            <IconButton label={`Remove ${t} from the list`} onClick={() => remove(t)}>
+              <Trash size={15} />
+            </IconButton>
+          </div>
+        )
+      })}
+      <form
+        className="flex flex-wrap items-center gap-2 pl-7"
+        onSubmit={(e) => {
+          e.preventDefault()
+          add()
+        }}
+      >
+        <input
+          aria-label="New mistake tag"
+          value={text}
+          maxLength={30}
+          placeholder="Add a tag, e.g. line of action"
+          onChange={(e) => setText(e.target.value)}
+          className="h-9 w-56 rounded-md bg-surface px-2.5 text-ink outline-none ring-1 ring-line placeholder:text-muted/70 focus:ring-blue"
+        />
+        <Button type="submit" disabled={!normalizeTag(text)}>
+          Add
+        </Button>
+        {!isDefault && (
+          <button type="button" className="text-[12.5px] text-muted hover:text-ink" onClick={() => updateSettings({ mistakeTags: undefined })}>
+            Back to the built-in list
+          </button>
+        )}
+      </form>
+    </div>
+  )
+}
+
+function TagName({ tag, onRename }: { tag: string; onRename: (name: string) => boolean }) {
+  const [draft, setDraft] = useState(tag)
+  useEffect(() => setDraft(tag), [tag])
+  return (
+    <input
+      aria-label={`Name of tag ${tag}`}
+      value={draft}
+      maxLength={30}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={() => document.hasFocus() && draft !== tag && !onRename(draft) && setDraft(tag)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') e.currentTarget.blur()
+        else if (e.key === 'Escape') setDraft(tag)
+      }}
+      className="h-9 w-56 rounded-md bg-transparent px-2.5 text-ink outline-none ring-1 ring-line hover:ring-muted focus:bg-surface focus:ring-blue"
+    />
   )
 }
 

@@ -12,6 +12,8 @@ export interface MemoryState {
   /** 0 = draw until Reveal is pressed. */
   drawSeconds: number
   maxAttempts: number
+  /** Each new attempt starts with studying again. */
+  restudy?: boolean
   index: number
   /** 1-based attempt at the current reference. */
   attempt: number
@@ -35,7 +37,7 @@ export interface MemoryStep {
 
 export function createMemory(
   refs: Slot[],
-  opts: { studySeconds: number; drawSeconds: number; attempts: number },
+  opts: { studySeconds: number; drawSeconds: number; attempts: number; restudy?: boolean },
   now: number
 ): MemoryState {
   return {
@@ -43,6 +45,7 @@ export function createMemory(
     studySeconds: opts.studySeconds,
     drawSeconds: opts.drawSeconds,
     maxAttempts: Math.max(1, opts.attempts),
+    ...(opts.restudy ? { restudy: true } : {}),
     index: 0,
     attempt: 1,
     phase: refs.length ? 'study' : 'done',
@@ -106,9 +109,10 @@ export function canTryAgain(s: MemoryState): boolean {
   return s.phase === 'reveal' && s.attempt < s.maxAttempts
 }
 
-/** Draw the same reference again straight away, while the corrections are fresh. */
+/** Draw the same reference again straight away, while the corrections are fresh (or study it again first, if chosen). */
 export function memoryAgain(s: MemoryState, now: number): MemoryStep {
   if (!canTryAgain(s)) return { state: s, events: [] }
+  if (s.restudy) return { state: { ...s, phase: 'study', attempt: s.attempt + 1, phaseStart: now, carried: 0, studyMs: 0 }, events: [] }
   return {
     state: { ...s, phase: 'draw', attempt: s.attempt + 1, phaseStart: now, carried: 0, studyMs: 0 },
     events: [{ type: 'drawStart' }]

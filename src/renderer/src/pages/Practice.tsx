@@ -158,6 +158,12 @@ function ReferenceSetup() {
                   <NumberField label="Attempts per reference" value={plan.memory.attempts} min={1} max={10} onChange={(attempts) => setPlan({ memory: { ...plan.memory, attempts } })} />
                   <span className="text-[12.5px] text-muted">per reference</span>
                 </div>
+                <Toggle
+                  checked={!!plan.memory.restudy}
+                  onChange={(restudy) => setPlan({ memory: { ...plan.memory, restudy } })}
+                  label="Study again before each new attempt"
+                  hint="Off: after the reveal you draw again straight away, while the fixes are fresh. On: you look at the reference again first."
+                />
               </div>
             </Field>
           )}

@@ -15,6 +15,8 @@ import {
   type SkillTotal
 } from '../lib/stats'
 import { useApp } from '../store'
+import { WeeklyChart } from '../components/WeeklyChart'
+import { mistakeTrends, timeUse, weekly, weekSoFar } from '../lib/progress'
 
 const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`
 
@@ -34,6 +36,11 @@ export function Stats() {
   const byDay = useMemo(() => minutesByDay(sessions), [sessions])
   const t = useMemo(() => totals(sessions), [sessions])
   const history = useMemo(() => [...sessions].sort((a, b) => b.startedAt - a.startedAt), [sessions])
+  const now = Date.now()
+  const weeks = useMemo(() => weekly(sessions, now), [sessions]) // eslint-disable-line react-hooks/exhaustive-deps
+  const soFar = useMemo(() => weekSoFar(sessions, now), [sessions]) // eslint-disable-line react-hooks/exhaustive-deps
+  const trends = useMemo(() => mistakeTrends(sessions, now), [sessions]) // eslint-disable-line react-hooks/exhaustive-deps
+  const use = useMemo(() => timeUse(sessions.filter((s) => s.startedAt >= now - 30 * 86_400_000).flatMap((s) => s.poses)), [sessions]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const figures: { label: string; value: string }[] = [
     { label: 'Total practice', value: formatDuration(t.minutes * 60) },
@@ -83,6 +90,32 @@ export function Stats() {
         ))}
       </dl>
 
+      <section aria-label="Progress" className="mt-10 grid grid-cols-[minmax(0,1fr)_minmax(240px,300px)] gap-8">
+        <WeeklyChart weeks={weeks} />
+        <dl className="grid content-start gap-4">
+          <div>
+            <dt className="text-[12.5px] text-muted">This week so far</dt>
+            <dd className="tnum text-[22px] font-semibold tracking-[-0.01em]">{soFar.thisWeek ? formatDuration(soFar.thisWeek * 60) : '0m'}</dd>
+            <dd className="text-[12.5px] text-muted">
+              {soFar.lastWeek || soFar.thisWeek
+                ? `${soFar.lastWeek ? formatDuration(soFar.lastWeek * 60) : 'nothing'} by this time last week`
+                : 'Nothing yet this week or by this time last week.'}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-[12.5px] text-muted">Time used, last 30 days</dt>
+            <dd className="tnum text-[22px] font-semibold tracking-[-0.01em]">{use.share === null ? '–' : `${Math.round(use.share * 100)}%`}</dd>
+            <dd className="text-[12.5px] text-muted">
+              {use.share === null
+                ? 'Of the time timed poses give you.'
+                : `Of the time each pose gives you, over ${use.poses} timed ${use.poses === 1 ? 'pose' : 'poses'}${use.endedEarly ? `; ${use.endedEarly} ended early` : ''}${use.skipped ? `, ${use.skipped} skipped` : ''}.`}
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      <MistakeTrends trends={trends} />
+
       {skills.length > 0 && <SkillTable rows={perSkill} />}
 
       <div className="mt-10 flex items-baseline gap-3 pb-3">
@@ -107,6 +140,53 @@ export function Stats() {
         </ul>
       )}
     </div>
+  )
+}
+
+/** How often each mistake was tagged lately, against the month before (per 10 reviewed poses). */
+function MistakeTrends({ trends }: { trends: ReturnType<typeof mistakeTrends> }) {
+  return (
+    <>
+      <h2 className="mt-10 pb-1 text-[17px] font-semibold">Mistakes over time</h2>
+      {!trends.rows.length ? (
+        <p className="text-muted">
+          {trends.recentPoses || trends.beforePoses
+            ? 'Shows once you have reviewed poses both in the last 30 days and in the 30 days before.'
+            : 'Tag mistakes in Review, and this shows how often each comes up now compared with the month before.'}
+        </p>
+      ) : (
+        <>
+          <p className="pb-3 text-[12.5px] text-muted">
+            Times per 10 reviewed poses: the last 30 days ({trends.recentPoses} poses) against the 30 days before ({trends.beforePoses} poses).
+          </p>
+          <table className="w-full">
+            <thead>
+              <tr className="text-left text-[12.5px] text-muted">
+                <th className="pb-2 font-normal">Mistake</th>
+                <th className="w-32 pb-2 text-right font-normal">Before</th>
+                <th className="w-32 pb-2 text-right font-normal">Last 30 days</th>
+                <th className="w-40 pb-2 text-right font-normal">
+                  <span className="sr-only">Change</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line border-y border-line">
+              {trends.rows.map((r) => {
+                const d = Math.round((r.recent - r.before) * 10) / 10
+                return (
+                  <tr key={r.mistake}>
+                    <td className="py-2.5 first-letter:uppercase">{r.mistake}</td>
+                    <td className="tnum py-2.5 text-right text-muted">{r.before}</td>
+                    <td className="tnum py-2.5 text-right text-ink">{r.recent}</td>
+                    <td className="tnum py-2.5 text-right text-[12.5px] text-muted">{d === 0 ? 'same' : d < 0 ? `↓ ${-d} fewer` : `↑ ${d} more`}</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </>
+      )}
+    </>
   )
 }
 
