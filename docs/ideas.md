@@ -33,7 +33,6 @@ Things worth doing someday, kept here so they don't get lost. None of them are b
 - Remember how a drawing was lined up in overlay, per pose.
 - Reorder page photos by dragging their tabs.
 - A high-contrast theme.
-- **Comparing sessions, and redrawing an old reference later to compare.** History and Redo flagged poses cover part of this; a proper "then and now" view would be a new screen.
 
 ## Canvas capture
 - **The Windows Graphics Capture picker** (the system's own "choose a window" dialog). Electron doesn't offer it from its API today; the app lists windows itself with desktopCapturer, which uses the same Windows capture underneath. Revisit if Electron adds it.

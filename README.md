@@ -4,7 +4,7 @@ A Windows desktop app for timed reference drawing, drawing from memory, review, 
 
 ## Use it
 
-- **Install:** run `Drawing Practice Setup 0.3.0.exe` from the GitHub release (or build it with `npm run build:win`). The installer isn't signed, so Windows SmartScreen will warn once; choose "More info", then "Run anyway".
+- **Install:** run `Drawing Practice Setup 0.4.0.exe` from the GitHub release (or build it with `npm run build:win`). The installer isn't signed, so Windows SmartScreen will warn once; choose "More info", then "Run anyway".
 - **Updates:** from 0.2.5 on, the app updates itself from GitHub Releases. It downloads in the background and installs when you press Restart or close the app, never during a session. Settings → Updates can check now or turn it off.
 - **Library:** one tree of folders, like Windows Explorer. A folder can hold images, other folders, both, or nothing.
   - **Add** (one button): a folder from disk, single images, or a public Pinterest board link. You can also drag images in from your browser or Explorer, or paste one (Ctrl+V), into whatever folder is open.
@@ -23,7 +23,7 @@ A Windows desktop app for timed reference drawing, drawing from memory, review, 
   - **Classic:** the same time for every pose.
   - **Class:** blocks of poses that get longer.
   - **Relaxed:** no timer.
-  - **Memory:** study the reference, it hides, you draw it from memory, then reveal it and mark the differences in red. Then draw it again.
+  - **Memory:** study the reference, it hides, you draw it from memory, then reveal it and mark the differences in red. Then draw it again (optionally after studying it again). Study time counts as practice.
 - **Free drawing:** a clock for drawing without references from the library, say in Clip Studio with PureRef next to it, or on paper. Practice → Free drawing.
   - Pause and resume (space, or the pause hotkey from any app); paused time doesn't count.
   - An optional skill, and a note afterwards. The time counts toward your totals and the skill.
@@ -39,6 +39,11 @@ A Windows desktop app for timed reference drawing, drawing from memory, review, 
   - rest between pictures (seconds or minutes), and a longer break between class blocks
   - review afterwards, and capture of your canvas at the end of each pose: choose the window once (Clip Studio or any app), the whole window or a part of it. It is captured even when another window is in front; if it is minimized or closed, the app says so instead of capturing something else.
 - **During a session:** space pauses, ← and → move between poses, R restarts the pose, F flips, G turns it grey, Esc ends. Settings can hide the clock (the progress line stays) and add soft ticks in the last 3 seconds.
+  - **Values (V):** the reference in 2–5 flat greys, to see light and shadow; "simplify" blurs it a little first, like squinting.
+  - **Grid (Ctrl+'):** equal parts of the image itself (2×2 to 8×8) or square cells, optional diagonals, colour and opacity.
+  - Both also work in memory study, the image viewer and Review; the small arrow next to them opens their options.
+- **Stopped early?** The poses you didn't reach are kept: History, Review and Practice (for your last session) offer **Resume · N left**. The resumed part is saved as its own session. Challenge levels still start over.
+- **Linked files:** link the file you drew in (a Clip Studio file, say) to a session, in Review or when starting free drawing, and open it from there later. Only a link: the file is never changed or moved; programs and scripts are never opened from a link.
   - Ending early, or closing the app, saves the session as "stopped early" with the time you drew. A challenge level counts as done only when it is finished.
 - **Zoom:** every image zooms the same way (sessions, the image viewer, challenges, review, memory mode): scroll to zoom, drag to move, double-click (or Fit) to see it whole.
 - **Review:** each reference again, next to your drawing: a canvas capture, a photo of that drawing, or a photo of the whole page.
@@ -52,13 +57,16 @@ A Windows desktop app for timed reference drawing, drawing from memory, review, 
   - Double-click the image, or click the × in its toolbar, to leave float mode.
 - **Challenges:** speed, volume and class ladders, or build your own levels. Finishing a level opens the next one.
 - **Skills:** keep a list of what you practice (Settings, or "New skill" on Practice). A session, preset or challenge can count toward one skill, and Review can change it afterwards.
-- **History:** every session by month, free drawing included. Search notes, mistakes, folders and challenges; filter by date, kind, review state, skill, and whether it has notes, drawings, marks or flagged poses.
-- **Stats:** a heatmap of practice per day (click a day to see its sessions), streaks, totals and recent sessions; time and sessions per skill, and a skill filter for the rest of the page.
+- **This reference over time** (Review): every time you drew the reference, with Compare to show an earlier drawing next to this one (then and now) and how long each took. **Revisit later** (1 week to 3 months) brings it back on Practice with the same time, until you draw it again. The image viewer shows "Drawn 3×" and **Draw again**.
+- **History:** every session by month, free drawing included. Search notes, mistakes, folders, challenges and linked file names; filter by date, kind (redo, revisit…), review state, skill, and whether it has notes, drawings, marks, flagged poses or linked files. **Compare sessions…** shows 2–4 sessions side by side.
+- **Stats:** a heatmap of practice per day (click a day to see its sessions), streaks, totals and recent sessions; practice per week (12 weeks), this week against the same days last week, how much of the given time you use, and how often each mistake comes up now against the month before; time and sessions per skill, and a skill filter for the rest of the page.
+- **Mistake tags** are yours to edit in Settings (rename renames them on every pose; removing keeps them on old poses).
 
 - **Big screens:** galleries fill the window and forms stay readable. Interface size is in Settings, or Ctrl `+` / `-` / `0`. The window reopens where it was, and the screen stays awake during a session.
 
 Your data lives in `%APPDATA%\Drawing Practice\data` (Settings → Open data folder). Updates never touch it.
-- **Backups:** Settings can save a backup zip. Before a data format change, the app copies the data to `data/backups/`. (Updating to the folder-tree library, data version 4, keeps the old `boards.json` too; the app no longer reads it.)
+- **Backups:** Settings can save a backup zip (without older backups inside it). Before a data format change, the app copies the data to `data/backups/`. (Updating to the folder-tree library, data version 4, keeps the old `boards.json` too; the app no longer reads it. Data version 5 moves review marks into `data/marks/`, one small file per session.)
+- **Tidy:** at start, captures, photos, kept copies and marks files that no session uses any more (deleted sessions, test captures) are removed, only inside the app's own folders and only when the sessions file was read without problems.
 - **Restore:** Settings → Backups restores any backup, or a saved .zip.
 - **Start over:** Settings → Start over clears all of it or only some (history, library, skills, presets and challenges, settings). Nothing is erased: it moves into a backup you can restore.
 - **Diagnostics:** Settings → Diagnostics shows CPU and memory per part of the app, and problems recorded in `data/logs/app.log` (crashes, hangs, slow work).

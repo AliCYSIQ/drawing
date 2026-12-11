@@ -2,6 +2,30 @@
 
 Why the app works the way it does. Newest first.
 
+## 2026-12-12: v0.4 decisions (data version 5)
+
+**Values, not "posterize" as Draw Gestures does it.** Draw Gestures' Posterize (0–12) turns the image grey and blurs it more and more; it never groups values, and from about 6 the figure melts. Here Values groups brightness into 2–5 flat greys (2 is a silhouette), and "simplify" is a separate small blur first, like squinting. It's one SVG filter on the `<img>` (`feColorMatrix` to brightness, `feComponentTransfer` discrete), so there is no image processing in the app and it follows zoom, flip and float mode.
+
+**The grid divides the image, not the window.** Draw Gestures spaces its grid in screen pixels (42 px), which never lines up with a page divided into thirds. Here: equal parts of the image (2×2 … 8×8, so cells have the image's shape) or square cells across the shorter side, optional diagonals. Lines stay 1 px at any zoom.
+
+**Resume = a new session, not more poses on the old one.** A stopped session keeps the poses it never reached (`remaining`). Resuming saves its own session (`resumeOf`), so each day's time stays on its day; the old one stops offering Resume. A resume stopped within 3 seconds saves nothing and the old one stays resumable. Challenge levels aren't resumable: a level counts only when played in one go.
+
+**Linked files are only links.** Opening uses Windows' own "open with its app"; programs and scripts (.exe, .bat, .ps1, .lnk…) are refused, so a link can never run something.
+
+**Then and now reuses Review.** Every attempt at a reference is found by asset id across sessions; Review lists them and shows a chosen earlier drawing as a read-only pane next to this one (the compare view already had "earlier tries" for memory mode and redo). Revisit later is a date on the pose (`revisitAt`); it is due until you draw that reference again, and a revisit session gives each reference the time it had, so the two attempts are comparable. No separate progress screen.
+
+**Marks moved out of sessions.json (data version 5).** They were 86% of it after three sessions, and the whole file was rewritten on every pen stroke. Now `data/marks/<session id>.json`, points as whole numbers in ten-thousandths. In memory nothing changed (a pose still has `marks`): saving splits, loading joins, so Review, Undo and History needed no changes. The migration backs up first and checks every stroke and point before writing; tested on a copy of real data (126 strokes, 3,326 points, sessions.json 99 KB → 16 KB). Restoring a backup from before version 5 sets today's marks files aside so they can't attach to other sessions.
+
+**Cleanup at start, only what nothing uses.** Captures, photos, kept copies and marks files of deleted sessions go at the next start (Undo works until then), only inside the app's folders, only when sessions.json was read cleanly, and kept copies are also protected by the reference they belong to. Testing on real data found a session saved as the app closed without its kept-copy path; such sessions now get it back at start.
+
+**Memory mode counts study time.** Studying is practice; it's in the session's time (older sessions keep the time they had). Review shows it per attempt.
+
+**Mistake tags are your list.** Tags were always plain words on each pose, so an editable list needs no migration: renaming renames the word on every pose (history stays together); removing only takes it out of the list.
+
+**Backups use Windows' own tar** (System32), not whatever `tar.exe` comes first on PATH: Git for Windows' GNU tar can't write zips and read `C:\…` as a network host, so Save a backup failed for anyone with it first on PATH.
+
+**Updates:** releases are uploaded as drafts and installed apps only see published ones. As of v0.3.0 nothing was published, so no copy had ever updated itself. The app now says "No published release yet" instead of a generic error; publishing stays a deliberate step on GitHub.
+
 ## 2026-10-31: v0.3.0, capture and Pinterest reliability
 
 **Canvas capture takes a chosen window, not a screen area.**
