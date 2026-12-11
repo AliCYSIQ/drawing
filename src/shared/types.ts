@@ -295,6 +295,30 @@ export interface SessionRecord {
   drawings?: string[]
   challenge?: { challengeId: string; level: number }
   redoOf?: string
+  /**
+   * A session stopped early: the poses it never reached, so it can be
+   * resumed later. Cleared once a resumed session is saved.
+   */
+  remaining?: RemainingPose[]
+  /** This session went on with the poses another session left (its id). */
+  resumeOf?: string
+  /** Files you linked to the session, e.g. the Clip Studio file you drew in. Optional. */
+  links?: LinkedFile[]
+}
+
+/** A pose a stopped session never reached. */
+export interface RemainingPose {
+  imageId: string
+  imagePath: string
+  /** 0 = untimed. */
+  seconds: number
+  restAfter?: number
+}
+
+/** A file linked to a session. Only a link: the app never moves, changes or deletes it. */
+export interface LinkedFile {
+  path: string
+  addedAt: number
 }
 
 export interface Level {
@@ -429,6 +453,8 @@ export interface FreeRun {
   lastSeen: number
   skillId?: string
   capture: boolean
+  /** Files linked when starting, kept with the session. */
+  links?: LinkedFile[]
 }
 
 export const DEFAULT_HOTKEYS: Hotkeys = {

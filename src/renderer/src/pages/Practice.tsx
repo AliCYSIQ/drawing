@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { DEFAULT_PLAN, type Block, type SessionMode, type SessionPlan } from '@shared/types'
+import { DEFAULT_PLAN, type Block, type LinkedFile, type SessionMode, type SessionPlan } from '@shared/types'
 import { FolderPicker } from '../components/FolderPicker'
 import { SkillPicker } from '../components/SkillPicker'
 import { Plus, Trash } from '../components/Icons'
@@ -16,6 +16,8 @@ import {
 import { assetMap, childFolders, planFolderIds, poolFor } from '../lib/library'
 import { currentStreak, dayKey, minutesByDay, recentMistakes } from '../lib/stats'
 import { CaptureSetup } from '../components/Capture'
+import { lastResumable } from '../lib/resume'
+import { LinkedFiles } from '../components/LinkedFiles'
 import { availablePool, captureTargetOf, initialPlan, uid, useApp } from '../store'
 
 const TIMES = [30, 60, 120, 300, 600]
@@ -114,6 +116,7 @@ function ReferenceSetup() {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_clamp(300px,24vw,380px)] gap-10">
       <section aria-label="Session setup" className="min-w-0">
+        <ResumeBanner />
         <h1 className="pb-4 text-[22px] font-semibold tracking-[-0.01em]">What do you want to draw?</h1>
         <FolderPicker value={plan.folderIds ?? []} onChange={(folderIds) => setPlan({ boardIds: [], folderIds })} />
 
@@ -400,6 +403,7 @@ function FreeSetup() {
   const [skillId, setSkillId] = useState<string | undefined>(() => settings.lastPlan?.skillId)
   const capture = !!settings.freeCapture
   const needsRegion = capture && !captureTargetOf(settings)
+  const [links, setLinks] = useState<LinkedFile[]>([])
 
 
   return (
@@ -425,18 +429,48 @@ function FreeSetup() {
               {capture && <CaptureSetup />}
             </div>
           </Field>
+          <Field label="File" hint="Optional. The file you will draw in, so the session can open it later. You can link one afterwards too.">
+            <LinkedFiles links={links} update={(fn) => setLinks(fn)} />
+          </Field>
         </div>
       </section>
       <aside aria-label="Summary" className="sticky top-8 self-start">
         <div className="rounded-lg bg-surface p-5 ring-1 ring-line">
           <div className="text-[22px] font-semibold leading-tight tracking-[-0.01em]">Free drawing</div>
           <div className="mt-2 text-muted">A clock you can pause. Space pauses while this window is in front; {settings.hotkeys.pause.replace(/\+/g, ' + ')} works from any app.</div>
-          <Button tone="primary" className="mt-5 h-11 w-full text-[14px]" disabled={needsRegion} onClick={() => startFree({ skillId, capture })}>
+          <Button tone="primary" className="mt-5 h-11 w-full text-[14px]" disabled={needsRegion} onClick={() => startFree({ skillId, capture, links })}>
             Start free drawing
           </Button>
           {needsRegion && <p className="mt-2.5 text-[12.5px] text-muted">Choose the window to capture first, or turn capture off.</p>}
         </div>
       </aside>
+    </div>
+  )
+}
+
+/** Your last session was stopped early: go on with the poses it didn't reach. */
+function ResumeBanner() {
+  const sessions = useApp((s) => s.sessions)
+  const resumeSession = useApp((s) => s.resumeSession)
+  const go = useApp((s) => s.go)
+  const last = useMemo(() => lastResumable(sessions), [sessions])
+  if (!last) return null
+  const left = last.remaining!.length
+  return (
+    <div role="region" aria-label="Unfinished session" className="mb-6 flex flex-wrap items-center gap-3 rounded-lg bg-surface px-4 py-3 ring-1 ring-line">
+      <div className="mr-auto min-w-0">
+        <div className="font-semibold">Your last session stopped with {left} {left === 1 ? 'pose' : 'poses'} left</div>
+        <div className="truncate text-[12.5px] text-muted">
+          {new Date(last.startedAt).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
+          {last.boardNames?.length ? ` · ${last.boardNames.join(', ')}` : ''}
+        </div>
+      </div>
+      <Button tone="ghost" onClick={() => go({ name: 'review', sessionId: last.id })}>
+        Open it
+      </Button>
+      <Button tone="primary" onClick={() => resumeSession(last.id)}>
+        Resume
+      </Button>
     </div>
   )
 }

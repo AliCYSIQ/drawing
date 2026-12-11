@@ -83,8 +83,12 @@ describe('history filters', () => {
   it('kinds and has-flags of a session', () => {
     expect(sessionKind(sessions[2])).toBe('challenge')
     expect(sessionKind(session('r', 0, { redoOf: 'x' }))).toBe('redo')
-    expect(sessionHas(sessions[0])).toEqual({ notes: true, drawings: false, marks: false, flagged: false })
-    expect(sessionHas(session('f', 0, { poses: [], note: 'loose sketch', drawings: ['/d.png'] }))).toEqual({ notes: true, drawings: true, marks: false, flagged: false })
+    expect(sessionHas(sessions[0])).toEqual({ notes: true, drawings: false, marks: false, flagged: false, links: false })
+    expect(sessionHas(session('f', 0, { poses: [], note: 'loose sketch', drawings: ['/d.png'] }))).toEqual({ notes: true, drawings: true, marks: false, flagged: false, links: false })
+    const linked = session('l', 0, { links: [{ path: 'C:\\Art\\Hands study.clip', addedAt: 0 }] })
+    expect(sessionHas(linked).links).toBe(true)
+    expect(filterSessions([linked], { ...NO_FILTER, query: 'hands study' }, ctx).map((x) => x.id)).toEqual(['l'])
+    expect(filterSessions([linked, sessions[0]], { ...NO_FILTER, has: ['links'] }, ctx).map((x) => x.id)).toEqual(['l'])
   })
 
   it('groups by month, with totals', () => {

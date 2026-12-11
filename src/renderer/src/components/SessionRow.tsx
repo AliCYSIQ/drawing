@@ -2,9 +2,10 @@ import { useState } from 'react'
 import { thumbUrl } from '@shared/api'
 import type { SessionRecord } from '@shared/types'
 import { firstNote, sessionHas } from '../lib/history'
+import { canResume } from '../lib/resume'
 import { describeBlocks, formatDuration, planBlocks } from '../lib/schedule'
 import { useApp } from '../store'
-import { Camera, Pen, Redo, Trash } from './Icons'
+import { Camera, Link, Pen, Redo, Trash } from './Icons'
 
 /** How a session is described in lists: its mode, challenge level or redo. */
 export function describeSession(s: SessionRecord, challengeName?: string): string {
@@ -23,6 +24,7 @@ export function describeSession(s: SessionRecord, challengeName?: string): strin
 export function SessionRow({ session: s, showSkill, detail }: { session: SessionRecord; showSkill?: boolean; detail?: boolean }) {
   const go = useApp((st) => st.go)
   const deleteSession = useApp((st) => st.deleteSession)
+  const resumeSession = useApp((st) => st.resumeSession)
   const challenges = useApp((st) => st.challenges)
   const skills = useApp((st) => st.skills)
   const [confirm, setConfirm] = useState(false)
@@ -59,6 +61,7 @@ export function SessionRow({ session: s, showSkill, detail }: { session: Session
             {describeSession(s, challenges.find((c) => c.id === s.challenge?.challengeId)?.name)}
             {showSkill && skill ? ` · ${skill}` : ''}
             {collections ? ` · ${collections}` : ''}
+            {s.resumeOf ? ' · resumed' : ''}
           </span>
           {note && <span className="block truncate text-[12.5px] text-muted/80">“{note}”</span>}
         </span>
@@ -67,6 +70,7 @@ export function SessionRow({ session: s, showSkill, detail }: { session: Session
             {has.drawings && <span title="Has drawings (captures or photos)"><Camera size={14} /></span>}
             {has.marks && <span title="Has red marks"><Pen size={14} /></span>}
             {has.flagged && <span title="Has poses flagged to redo" className="text-red"><Redo size={14} /></span>}
+            {has.links && <span title={`Linked: ${(s.links ?? []).map((l) => l.path.split(/[\\/]/).pop()).join(', ')}`}><Link size={14} /></span>}
           </span>
         )}
         <span className="tnum w-20 shrink-0 text-right text-ink">{formatDuration(s.activeMs / 1000)}</span>
@@ -74,6 +78,16 @@ export function SessionRow({ session: s, showSkill, detail }: { session: Session
           {s.plan.mode === 'free' ? 'Free' : s.reviewed ? 'Reviewed' : s.finished ? 'Not reviewed' : 'Stopped early'}
         </span>
       </button>
+      {canResume(s) && (
+        <button
+          type="button"
+          onClick={() => resumeSession(s.id)}
+          title="Go on with the poses this session didn’t reach"
+          className="h-8 shrink-0 rounded-md px-2.5 text-[13px] text-blue ring-1 ring-blue/50 hover:bg-blue-soft"
+        >
+          Resume · {s.remaining!.length} left
+        </button>
+      )}
       {confirm ? (
         <span className="flex gap-1">
           <button type="button" className="h-8 rounded-md px-2 text-red hover:bg-raised" onClick={() => deleteSession(s.id)}>

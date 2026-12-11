@@ -36,7 +36,8 @@ const HAS: { value: HasFilter; label: string }[] = [
   { value: 'notes', label: 'Notes' },
   { value: 'drawings', label: 'Drawings' },
   { value: 'marks', label: 'Marks' },
-  { value: 'flagged', label: 'Flagged to redo' }
+  { value: 'flagged', label: 'Flagged to redo' },
+  { value: 'links', label: 'Linked file' }
 ]
 
 /** Filters stay while you open a session's review and come back. */

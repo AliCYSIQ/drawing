@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CaptureResult } from '@shared/capture'
 import { CapturePreview } from '../components/Capture'
-import { Pause, Play, Stop } from '../components/Icons'
+import { Link, Pause, Play, Stop } from '../components/Icons'
+import { fileName } from '../components/LinkedFiles'
 import { Button } from '../components/ui'
 import { freeElapsed, freePaused } from '../lib/freeEngine'
 import { captureNow, captureTargetOf, useApp } from '../store'
@@ -83,6 +84,15 @@ export function FreeSession() {
           <Stop size={16} /> End and save
         </Button>
       </div>
+      {!!free.links?.length && (
+        <div className="flex flex-wrap justify-center gap-2">
+          {free.links.map((l) => (
+            <Button key={l.path} tone="ghost" onClick={() => void window.api.openLinkedFile(l.path).then((err) => err && useApp.getState().notify(err))} title={l.path}>
+              <Link size={15} /> Open {fileName(l.path)}
+            </Button>
+          ))}
+        </div>
+      )}
       <p className="max-w-md text-[12.5px] text-muted">Space pauses while this window is in front. You can minimize the app; the clock keeps going, and a session survives closing the app (it comes back paused).</p>
       {shot && (
         <CapturePreview

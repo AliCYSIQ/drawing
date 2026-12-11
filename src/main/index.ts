@@ -1,7 +1,7 @@
 import { app, BrowserWindow, crashReporter, dialog, ipcMain, Menu, net, powerSaveBlocker, protocol, shell } from 'electron'
 import { existsSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
-import { join } from 'node:path'
+import { isAbsolute, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { DEFAULT_FLOAT, type FloatState, type Hotkeys, type Region, type StoreName } from '@shared/types'
 import type { ResetPart } from '@shared/reset'
@@ -180,6 +180,30 @@ function registerIpc(): void {
   handle('library:copyFiles', (folderId: string, paths: string[], baseDir?: string) => copyFiles(folderId, paths, baseDir))
   handle('library:hashFiles', (paths: string[]) => hashFiles(Array.isArray(paths) ? paths : []))
   handle('library:missingFiles', (paths: string[]) => missingFiles(paths))
+  // Files linked to a session (a Clip Studio file…): only links, never changed or moved.
+  handle('links:pick', async (current?: string) => {
+    const r = await dialog.showOpenDialog(main!, {
+      title: 'Link a file to this session',
+      ...(typeof current === 'string' && current ? { defaultPath: current } : {}),
+      properties: ['openFile'],
+      filters: [
+        { name: 'All files', extensions: ['*'] },
+        { name: 'Drawings', extensions: ['clip', 'psd', 'kra', 'xcf', 'sai', 'sai2', 'mdp', 'procreate', 'png', 'jpg', 'jpeg', 'webp', 'pdf'] }
+      ]
+    })
+    return r.canceled ? null : r.filePaths[0]
+  })
+  handle('links:open', async (path: string) => {
+    if (typeof path !== 'string' || !isAbsolute(path)) return 'That file can’t be opened.'
+    // A link opens a document in its app; programs and scripts are never run from here.
+    if (/\.(exe|com|bat|cmd|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|msi|msp|scr|lnk|url|reg|hta|cpl|jar|appref-ms)$/i.test(path)) return 'Programs and scripts aren’t opened from here; use Show in folder.'
+    if (!existsSync(path)) return 'The file isn’t there any more. Use Find… to link it again.'
+    const err = await shell.openPath(path)
+    return err || null
+  })
+  handle('links:reveal', (path: string) => {
+    if (typeof path === 'string' && isAbsolute(path) && existsSync(path)) shell.showItemInFolder(path)
+  })
   handle('library:relinkFolder', (oldDir: string, newDir: string, paths: string[]) => relinkFolder(oldDir, newDir, paths))
   handle('library:keepReference', (imageId: string, path: string) => keepReference(imageId, path).catch(() => null))
   handle('library:filesInfo', (paths: string[]) => filesInfo(paths))
