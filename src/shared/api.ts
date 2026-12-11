@@ -47,6 +47,8 @@ export interface Api {
   removeImportFiles(folderId: string): Promise<void>
   /** Remove stored images nothing needs any more (only in the app's own folders); returns how many. */
   cleanStoredFiles(inUse: string[]): Promise<number>
+  /** Remove captures, photos and kept copies no session uses any more (only in the app's own folders); returns how many. */
+  cleanSessionFiles(use: { ids: string[]; paths: string[]; imageIds?: string[] }): Promise<number>
   /** Path of a dropped File, or '' when it isn't on disk. */
   pathForFile(file: File): string
   pickPhotos(): Promise<string[]>

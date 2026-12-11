@@ -31,6 +31,7 @@ import { log, logFile, recentLog } from './log'
 import { backupsDir, listBackups, resetData, restoreBackup, restoreZip, savesFrozen, unfreezeSaves } from './reset'
 import { dataDir, exportZip, load, save } from './store'
 import { migrateDataDir } from './migrate'
+import { cleanSessionFiles, type SessionFileUse } from './sessionFiles'
 import { attachUpdater, checkForUpdates, getUpdateStatus, installUpdate, releasesUrl } from './updater'
 import { loadWindowState, trackWindowState } from './windowState'
 
@@ -186,6 +187,7 @@ function registerIpc(): void {
   handle('library:importBytes', (folderId: string, name: string, bytes: Uint8Array) => importBytes(folderId, name, bytes))
   handle('library:removeImportFiles', (folderId: string) => removeImportFiles(folderId))
   handle('library:cleanStoredFiles', (inUse: string[]) => cleanStoredFiles(Array.isArray(inUse) ? inUse : []))
+  handle('library:cleanSessionFiles', (use: SessionFileUse) => cleanSessionFiles(use))
   handle('library:importPinterest', (folderId: string, url: string, known?: Record<string, string>) =>
     importPinterest(
       folderId,

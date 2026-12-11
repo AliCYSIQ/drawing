@@ -25,6 +25,7 @@ import { completeLevel } from './lib/challenges'
 import { freeBeat, freePause, freeRecord, freeRestore, freeStart, freeToggle } from './lib/freeEngine'
 import { planFolderIds, tidyAssets, type Item, type Lib } from './lib/library'
 import { createMemory, memoryStop, type MemoryState } from './lib/memoryEngine'
+import { allSessionFiles } from './lib/review'
 import { findSkill, normalizeSkillName, withoutSkill } from './lib/skills'
 import { activeMs, createEngine, stop, type EngineState, type Slot } from './lib/sessionEngine'
 
@@ -209,6 +210,16 @@ export const useApp = create<State>((set, get) => ({
     }
     // A free drawing session that was going when the app closed comes back, paused.
     const free = settings.freeRun ? freeRestore(settings.freeRun) : null
+    // Captures, photos and kept copies of deleted sessions go now, after a
+    // restart (Undo worked until then). Only when the sessions file was read,
+    // so a missing or damaged file never deletes anything.
+    if (Array.isArray(sessions)) {
+      void api.cleanSessionFiles({
+        ids: [...sessions.map((s) => s.id), ...(free ? [free.id] : [])],
+        paths: sessions.flatMap(allSessionFiles),
+        imageIds: [...new Set(sessions.flatMap((s) => s.poses.map((p) => p.imageId)))]
+      })
+    }
     set({
       library: lib,
       sessions: sessions ?? [],
@@ -249,6 +260,8 @@ export const useApp = create<State>((set, get) => ({
     set({ update: await api.updateStatus() })
     set({ hotkeyStatus: await api.setHotkeys(settings.hotkeys) })
     void get().checkMissing().then(() => get().hashPending())
+    // A session saved as the app closed may lack its kept copies; make or find them now.
+    void repairKeptReferences(get().sessions)
     // A little after start, so the first screen isn't slowed down.
     if (settings.autoUpdate !== false) setTimeout(() => void api.checkUpdates(), 10_000)
   },
@@ -479,7 +492,8 @@ export const useApp = create<State>((set, get) => ({
     if (!run) return
     void window.api.setSessionActive(false)
     void window.api.setCaptureProtection(false)
-    const drawn = run.memory ? run.results.reduce((a, r) => a + r.spentMs, 0) : activeMs(run.engine)
+    // Memory mode: studying the reference is practice too, so it counts with the drawing time.
+    const drawn = run.memory ? run.results.reduce((a, r) => a + r.spentMs + (r.studyMs ?? 0), 0) : activeMs(run.engine)
     if (drawn < 3000) {
       set({ run: null, view: run.returnTo })
       if (!opts.quiet) get().notify('Stopped before drawing anything, so nothing was saved.')
@@ -648,6 +662,14 @@ useApp.subscribe((state, prev) => {
   }
 })
 
+/** Sessions whose poses have no kept copy recorded (the app closed while it was being made) get it now. */
+async function repairKeptReferences(sessions: SessionRecord[]): Promise<void> {
+  for (const s of sessions) {
+    if (s.plan.mode === 'free' || s.poses.every((p) => p.keptPath)) continue
+    await keepReferences({ ...s, poses: s.poses.filter((p) => !p.keptPath) })
+  }
+}
+
 async function keepReferences(record: SessionRecord): Promise<void> {
   const kept = new Map<string, string>()
   for (const p of record.poses) {
@@ -658,7 +680,7 @@ async function keepReferences(record: SessionRecord): Promise<void> {
   if (!kept.size) return
   useApp.getState().updateSession(record.id, (s) => ({
     ...s,
-    poses: s.poses.map((p) => (kept.has(p.imageId) ? { ...p, keptPath: kept.get(p.imageId) } : p))
+    poses: s.poses.map((p) => (kept.has(p.imageId) && p.keptPath !== kept.get(p.imageId) ? { ...p, keptPath: kept.get(p.imageId) } : p))
   }))
 }
 

@@ -27,6 +27,7 @@ const api: Api = {
   onPinterestProgress: (cb) => on('pinterest:progress', cb),
   removeImportFiles: (folderId) => ipcRenderer.invoke('library:removeImportFiles', folderId),
   cleanStoredFiles: (inUse) => ipcRenderer.invoke('library:cleanStoredFiles', inUse),
+  cleanSessionFiles: (use) => ipcRenderer.invoke('library:cleanSessionFiles', use),
   pathForFile: (file) => webUtils.getPathForFile(file),
   pickPhotos: () => ipcRenderer.invoke('library:pickPhotos'),
   keepPhoto: (sessionId, path) => ipcRenderer.invoke('library:keepPhoto', sessionId, path),

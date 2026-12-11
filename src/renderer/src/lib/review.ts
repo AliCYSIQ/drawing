@@ -137,6 +137,19 @@ export function removeSource(
   return { session: next, undo }
 }
 
+/**
+ * Every file a session names: its captures and photos, kept copies of its
+ * references and old marks pictures. Startup cleanup keeps all of these.
+ */
+export function allSessionFiles(session: SessionRecord): string[] {
+  const out = filesInUse(session)
+  for (const p of session.poses) {
+    if (p.keptPath) out.add(p.keptPath)
+    if (p.markupPath) out.add(p.markupPath)
+  }
+  return [...out]
+}
+
 /** Every capture and photo file a session still uses. */
 export function filesInUse(session: SessionRecord): Set<string> {
   const out = new Set([...session.pagePhotos, ...(session.drawings ?? [])])
