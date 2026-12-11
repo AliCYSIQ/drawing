@@ -284,7 +284,7 @@ function PoseReview({ sessionId, startAt = 0 }: { sessionId: string; startAt?: n
           emptyHint="Hold your page next to the screen and check the main line first, then proportions and tilt. Or add a photo to see them side by side."
         />
 
-        <aside aria-label="Notes for this pose" className="flex min-h-0 flex-col gap-5 overflow-y-auto border-l border-line p-5">
+        <aside aria-label="Notes for this pose" className="flex min-h-0 min-w-0 flex-col gap-5 overflow-y-auto overflow-x-hidden border-l border-line p-5">
           <div>
             <div className="text-[15px] font-semibold">
               Pose {i + 1} of {count}

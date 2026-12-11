@@ -66,8 +66,11 @@ export function WeeklyChart({ weeks }: { weeks: Week[] }) {
           </div>
           {hover !== null && (
             <div
-              className="pointer-events-none absolute bottom-full z-10 mb-2 -translate-x-1/2 whitespace-nowrap rounded-md bg-raised px-2.5 py-1.5 text-[12px] text-ink shadow-[0_6px_20px_rgba(0,0,0,0.35)] ring-1 ring-line"
-              style={{ left: `${((hover + 0.5) / weeks.length) * 100}%` }}
+              // Kept inside the chart: centred on its bar, but flush with the edge for the first and last bars.
+              className={`pointer-events-none absolute bottom-full z-10 mb-2 whitespace-nowrap rounded-md bg-raised px-2.5 py-1.5 text-[12px] text-ink shadow-[0_6px_20px_rgba(0,0,0,0.35)] ring-1 ring-line ${
+                hover < 2 ? '' : hover >= weeks.length - 2 ? '-translate-x-full' : '-translate-x-1/2'
+              }`}
+              style={{ left: `${((hover < 2 ? hover : hover >= weeks.length - 2 ? hover + 1 : hover + 0.5) / weeks.length) * 100}%` }}
             >
               <div className="font-semibold">Week of {short(weeks[hover].start)}</div>
               <div className="text-muted tnum">

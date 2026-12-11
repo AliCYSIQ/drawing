@@ -41,12 +41,12 @@ export function OverTime({
   const due = pose.revisitAt
 
   return (
-    <section aria-label="This reference over time" className="grid gap-2">
+    <section aria-label="This reference over time" className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
       <div className="text-muted">This reference over time</div>
       {attempts.length <= 1 ? (
         <p className="text-[12.5px] text-muted/80">The first time you drew it. Mark it to revisit later, and you can compare the two drawings then.</p>
       ) : (
-        <ul className="grid gap-1">
+        <ul className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
           {attempts.map((a) => {
             const key = attemptKey(a)
             const self = key === selfKey
@@ -56,7 +56,7 @@ export function OverTime({
             return (
               <li
                 key={key}
-                className={`flex items-center gap-2 rounded-md px-2 py-1.5 text-[12.5px] ring-1 ${self ? 'bg-raised ring-blue/60' : shown ? 'ring-blue' : 'ring-line'}`}
+                className={`flex min-w-0 items-center gap-1.5 rounded-md px-2 py-1.5 text-[12.5px] ring-1 ${self ? 'bg-raised ring-blue/60' : shown ? 'ring-blue' : 'ring-line'}`}
               >
                 {picture ? (
                   <img src={thumbUrl(picture.path, 96)} alt="" className="h-9 w-9 shrink-0 rounded object-cover" />
@@ -79,7 +79,7 @@ export function OverTime({
                     type="button"
                     aria-pressed={shown}
                     onClick={() => onCompare(shown ? null : key)}
-                    className={`h-7 shrink-0 rounded-md px-2 ring-1 ${shown ? 'bg-blue-soft text-blue ring-blue' : 'text-ink ring-line hover:ring-muted'}`}
+                    className={`h-7 shrink-0 rounded-md px-1.5 ring-1 ${shown ? 'bg-blue-soft text-blue ring-blue' : 'text-ink ring-line hover:ring-muted'}`}
                     title="Show it next to this drawing"
                   >
                     {shown ? 'Shown' : 'Compare'}
@@ -100,8 +100,8 @@ export function OverTime({
           })}
         </ul>
       )}
-      <label className="flex items-center justify-between gap-2 pt-1 text-[12.5px]">
-        <span className="text-muted">Revisit later</span>
+      <label className="flex min-w-0 items-center justify-between gap-2 pt-1 text-[12.5px]">
+        <span className="shrink-0 text-muted">Revisit later</span>
         <select
           value={due ? 'set' : ''}
           onChange={(e) => {
@@ -114,7 +114,7 @@ export function OverTime({
             d.setDate(d.getDate() + Number(v))
             onRevisit(d.getTime())
           }}
-          className="h-8 rounded-md bg-surface px-2 text-ink outline-none ring-1 ring-line focus:ring-blue"
+          className="h-8 min-w-0 max-w-[160px] rounded-md bg-surface px-2 text-ink outline-none ring-1 ring-line focus:ring-blue"
           aria-label="Revisit later"
         >
           <option value="">Not planned</option>
