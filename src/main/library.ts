@@ -1,7 +1,7 @@
 import { nativeImage, net } from 'electron'
 import { createHash } from 'node:crypto'
 import { createReadStream, existsSync } from 'node:fs'
-import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, readdir, readFile, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, join, relative, isAbsolute } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { FolderInfo, FolderTree, FoundFile, PinFile, PinterestImport, ScannedDir } from '@shared/types'
@@ -425,6 +425,8 @@ export async function thumbnail(path: string, size: number): Promise<string | nu
 export async function deleteSessionFile(path: string): Promise<boolean> {
   if (![dataDir('captures'), dataDir('photos')].some((dir) => isInside(dir, path))) return false
   await rm(path, { force: true })
+  // The session's folder goes too once it is empty (rmdir never removes a folder with files).
+  await rmdir(dirname(path)).catch(() => {})
   return true
 }
 

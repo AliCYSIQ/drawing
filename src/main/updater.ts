@@ -40,7 +40,8 @@ export function attachUpdater(w: BrowserWindow): void {
     info: () => {},
     debug: () => {},
     warn: (m: unknown) => log('warn', `Updater: ${String(m)}`),
-    error: (m: unknown) => log('error', `Updater: ${String(m)}`)
+    // Errors also arrive as the 'error' event below, which logs them once, in one line.
+    error: () => {}
   }
   autoUpdater.on('checking-for-update', () => publish({ state: 'checking' }))
   autoUpdater.on('update-not-available', () => publish({ state: 'none', checkedAt: Date.now() }))
@@ -53,7 +54,7 @@ export function attachUpdater(w: BrowserWindow): void {
     publish({ state: 'ready', version: info.version })
   })
   autoUpdater.on('error', (err) => {
-    log('warn', `Update check failed: ${err?.message ?? err}`)
+    log('warn', `Update check failed: ${String(err?.message ?? err).split('\n')[0]}`)
     // A failed check is quiet: it says so in Settings and tries again next start.
     publish({ state: 'error', error: friendlyError(err), version: status.version })
   })
@@ -79,6 +80,8 @@ export function installUpdate(): void {
 
 function friendlyError(err: Error | undefined): string {
   const msg = err?.message ?? ''
+  // Releases are uploaded as drafts (electron-builder.yml, publish.releaseType) and only count once published on GitHub.
+  if (/No published versions/i.test(msg)) return 'No published release yet. A new version is found once its release is published on GitHub.'
   if (/404|Not Found|Unable to find latest version/i.test(msg)) return 'No releases found. If the repository is private, updates need a public releases repository.'
   if (/ENOTFOUND|ECONNREFUSED|ETIMEDOUT|net::ERR_/i.test(msg)) return 'No internet connection.'
   return 'The update check failed. It tries again next time the app starts.'

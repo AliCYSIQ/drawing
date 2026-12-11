@@ -60,8 +60,8 @@ async function writeAtomic(target: string, text: string): Promise<void> {
   }
 }
 
-/** Zip the data folder (without the thumbnail cache) using Windows' built-in tar. */
+/** Zip the data folder (without the thumbnail cache, and without older backups, so zips don't grow inside each other) using Windows' built-in tar. */
 export async function exportZip(target: string): Promise<void> {
   await mkdir(dataDir(), { recursive: true })
-  await promisify(execFile)('tar.exe', ['-a', '-c', '-f', target, '--exclude', 'thumbs', '-C', dataDir(), '.'])
+  await promisify(execFile)('tar.exe', ['-a', '-c', '-f', target, '--exclude', 'thumbs', '--exclude', 'backups', '-C', dataDir(), '.'])
 }

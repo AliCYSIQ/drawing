@@ -18,6 +18,8 @@ export function CaptureSetup() {
   const target = captureTargetOf(settings)
 
   const tryIt = async () => {
+    // A retake replaces the last test picture; it isn't kept anywhere.
+    if (test?.path) void window.api.deleteSessionFile(test.path)
     setTest({})
     const r = await captureNow(`test-${Date.now()}`, 0)
     setTest(r)

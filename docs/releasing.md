@@ -16,6 +16,8 @@ checksum the app verifies). The release workflow makes all three.
 3. GitHub Actions (`.github/workflows/release.yml`) checks the tag matches `package.json`, runs the type check and tests, builds the installer on Windows and uploads it to a **draft** release.
 4. Open the draft on GitHub, write what changed, and press **Publish release**. Installed apps find it the next time they start (or with Settings → Updates → Check now).
 
+   **A draft is invisible to installed apps.** Until a release is published, every update check ends with "No published release yet" (in `app.log`: `No published versions on GitHub`). As of v0.3.0 no release had been published, so no installed copy had ever updated itself. To check from any PC: `https://api.github.com/repos/AliCYSIQ/drawing/releases/latest` answers 404 while nothing is published.
+
 Building on your own PC still works: `npm run build:win` puts the installer in `release/`. To publish from your PC instead of GitHub Actions, set a `GH_TOKEN` environment variable and run `npx electron-builder --win --publish always`.
 
 The first version with the updater (0.2.5) has to be installed by hand once; every version after it arrives as an update.

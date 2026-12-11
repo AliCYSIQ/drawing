@@ -10,6 +10,16 @@ import { knownSkill } from '../lib/skills'
 import { mistakeSummary } from '../lib/stats'
 import { useApp } from '../store'
 
+/** Pressing → after drawing a good part of a timed pose ends it early; right away, it skips it. */
+function endedEarly(p: PoseResult): boolean {
+  return p.spentMs >= Math.max(3000, p.plannedSeconds * 250)
+}
+
+function uniqueBy<T>(list: T[], key: (x: T) => string): T[] {
+  const seen = new Set<string>()
+  return list.filter((x) => (seen.has(key(x)) ? false : (seen.add(key(x)), true)))
+}
+
 /** Earlier tries at the same reference: memory-mode attempts before this one, or the pose a redo came from. */
 function earlierTries(session: SessionRecord, pose: PoseResult, original?: SessionRecord): DrawingSource[] {
   const first = (p: PoseResult, label: string): DrawingSource[] => {
@@ -122,7 +132,8 @@ function PoseReview({ sessionId }: { sessionId: string }) {
     updateSession(session.id, (s) => ({ ...s, reviewed: true }))
     startRun({
       plan: { ...session.plan, review: true },
-      slots: flagged.map((p) => ({ imageId: p.imageId, imagePath: p.imagePath, fallbackPath: p.keptPath, seconds: p.plannedSeconds || 60 })),
+      // Each reference once (memory mode keeps one pose per attempt), with the time it had: 0 stays untimed.
+      slots: uniqueBy(flagged, (p) => p.imageId).map((p) => ({ imageId: p.imageId, imagePath: p.imagePath, fallbackPath: p.keptPath, seconds: p.plannedSeconds })),
       redoOf: session.id
     })
   }
@@ -185,7 +196,7 @@ function PoseReview({ sessionId }: { sessionId: string }) {
               minute: '2-digit'
             })}
             {', '}
-            {session.poses.length} poses, {formatDuration(session.activeMs / 1000)}
+            {session.poses.length} {session.poses.length === 1 ? 'pose' : 'poses'}, {formatDuration(session.activeMs / 1000)}
           </div>
         </div>
         {skills.length > 0 && (
@@ -269,7 +280,8 @@ function PoseReview({ sessionId }: { sessionId: string }) {
               {pose.plannedSeconds
                 ? `Drew ${formatSeconds(Math.round(pose.spentMs / 1000))} of ${formatSeconds(pose.plannedSeconds)}`
                 : `Drew for ${formatSeconds(Math.round(pose.spentMs / 1000))}`}
-              {pose.skipped && ', skipped early'}
+              {pose.skipped && (endedEarly(pose) ? ', ended early' : ', skipped')}
+              {!!pose.studyMs && `, after studying it ${formatSeconds(Math.round(pose.studyMs / 1000))}`}
             </div>
           </div>
 
