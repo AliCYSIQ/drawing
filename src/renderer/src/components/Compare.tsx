@@ -19,6 +19,9 @@ import { Camera, Close, Pen, Trash, Undo } from './Icons'
 import { MarkupImage } from './Markup'
 import { usePanZoom, ZoomBadge } from './PanZoom'
 import { Button, Segmented } from './ui'
+import { ReferenceToolButtons, useReferenceKeys, useReferenceView } from './ReferenceTools'
+import { referenceFilter } from '../lib/referenceTools'
+import type { ReferenceView } from '@shared/types'
 
 export interface DrawingSource {
   path: string
@@ -95,6 +98,10 @@ export function Compare({
   const notify = useApp((s) => s.notify)
   /** Which image each stroke went on, newest last, so one Undo works across panes. */
   const history = useRef<string[]>([])
+  const [view] = useReferenceView()
+  useReferenceKeys()
+  const refFilter = referenceFilter(view, false)
+  const grid = view.grid ? view : undefined
 
   const source = sources[Math.min(sel, sources.length - 1)]
   const overlay = mode === 'overlay' && !!source
@@ -224,6 +231,9 @@ export function Compare({
         >
           <Pen size={15} /> {pen ? 'Marking' : 'Mark'}
         </button>
+        <span className="inline-flex rounded-md ring-1 ring-line">
+          <ReferenceToolButtons up={false} />
+        </span>
         {hasMarks && (
           <>
             <Button tone="ghost" onClick={undo} title="Undo last mark (Ctrl+Z)">
@@ -249,6 +259,8 @@ export function Compare({
             strokes={strokes}
             onAdd={drawing ? (s) => add(drawingKey, strokes, s) : undefined}
             panHint={pen}
+            refFilter={refFilter}
+            grid={grid}
           />
         ) : (
           <>
@@ -257,9 +269,11 @@ export function Compare({
               src={refUrl}
               strokes={refStrokes}
               onAdd={drawing ? (s) => add(REFERENCE_KEY, refStrokes, s) : undefined}
+              filter={refFilter}
+              grid={grid}
             />
             {earlier.map((e) => (
-              <ZoomPane key={e.path} label={e.label} src={imageUrl(e.path)} strokes={e.strokes} legacyMarkup={e.legacyMarkup} />
+              <ZoomPane key={e.path} label={e.label} src={imageUrl(e.path)} strokes={e.strokes} legacyMarkup={e.legacyMarkup} grid={grid} />
             ))}
             {source ? (
               <ZoomPane
@@ -268,6 +282,7 @@ export function Compare({
                 strokes={strokes}
                 onAdd={drawing ? (s) => add(drawingKey, strokes, s) : undefined}
                 legacyMarkup={source.legacyMarkup}
+                grid={grid}
               />
             ) : onAddPhotos ? (
               <figure className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -396,13 +411,17 @@ export function ZoomPane({
   src,
   strokes,
   onAdd,
-  legacyMarkup
+  legacyMarkup,
+  filter,
+  grid
 }: {
   label: string
   src: string
   strokes?: Stroke[]
   onAdd?: (s: Stroke) => void
   legacyMarkup?: string
+  filter?: string
+  grid?: ReferenceView
 }) {
   const { view, handlers, reset, zoomed } = usePanZoom()
   return (
@@ -414,7 +433,7 @@ export function ZoomPane({
         title="Scroll to zoom, drag to move, double-click to reset"
       >
         <div className="absolute inset-0" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}>
-          <MarkupImage src={src} alt={label} strokes={strokes} onAdd={onAdd} savedMarkup={legacyMarkup} />
+          <MarkupImage src={src} alt={label} strokes={strokes} onAdd={onAdd} savedMarkup={legacyMarkup} filter={filter} grid={grid} />
         </div>
         {zoomed && <ZoomBadge scale={view.scale} onReset={reset} />}
       </div>
@@ -433,13 +452,17 @@ function Overlay({
   drawing,
   strokes,
   onAdd,
-  panHint
+  panHint,
+  refFilter,
+  grid
 }: {
   reference: string
   drawing: DrawingSource
   strokes: Stroke[]
   onAdd?: (s: Stroke) => void
   panHint: boolean
+  refFilter?: string
+  grid?: ReferenceView
 }) {
   const [opacity, setOpacity] = useState(55)
   const { view, handlers, reset } = usePanZoom()
@@ -447,7 +470,7 @@ function Overlay({
     <figure className="flex min-h-0 flex-1 flex-col">
       <div className="relative min-h-0 flex-1 cursor-grab overflow-hidden rounded-md bg-surface active:cursor-grabbing" {...handlers}>
         <div className="pointer-events-none absolute inset-0">
-          <MarkupImage src={reference} alt="Reference" />
+          <MarkupImage src={reference} alt="Reference" filter={refFilter} grid={grid} />
         </div>
         <div className="absolute inset-0" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}>
           <MarkupImage

@@ -3,6 +3,8 @@ import { imageUrl } from '@shared/api'
 import { useApp } from '../store'
 import { Close, Lock, Pin, Through } from './Icons'
 import { usePanZoom, ZoomBadge } from './PanZoom'
+import { GridOverlay, useReferenceKeys, useReferenceView } from './ReferenceTools'
+import { referenceFilter } from '../lib/referenceTools'
 import { IconButton } from './ui'
 
 const HIDE_AFTER_MS = 4000
@@ -49,7 +51,13 @@ export function Stage({
   const hideTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const zoom = usePanZoom(undefined, { buttons: float.on ? [1, 2] : [0, 1, 2] })
   const resetZoom = zoom.reset
-  useEffect(() => resetZoom(), [path]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [natural, setNatural] = useState<{ w: number; h: number } | null>(null)
+  useEffect(() => {
+    resetZoom()
+    setNatural(null)
+  }, [path]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [view] = useReferenceView()
+  useReferenceKeys(!!path)
 
   const keepShown = () => {
     clearTimeout(hideTimer.current)
@@ -122,8 +130,10 @@ export function Stage({
             alt="Reference"
             draggable={false}
             className="pose-in absolute inset-0 h-full w-full object-contain"
-            style={{ transform: flip ? 'scaleX(-1)' : undefined, filter: grey ? 'grayscale(1)' : undefined }}
+            style={{ transform: flip ? 'scaleX(-1)' : undefined, filter: referenceFilter(view, !!grey) }}
+            onLoad={(e) => setNatural({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
           />
+          {view.grid && <GridOverlay natural={natural} view={view} />}
         </div>
       )}
       {overlay}

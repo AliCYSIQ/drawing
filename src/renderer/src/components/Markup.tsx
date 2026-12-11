@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Stroke } from '@shared/types'
+import type { ReferenceView, Stroke } from '@shared/types'
+import { GridOverlay } from './ReferenceTools'
 
 export const MARK_RED = '#ff3b30'
 
@@ -69,7 +70,9 @@ export function MarkupImage({
   strokes = [],
   onAdd,
   savedMarkup,
-  imageOpacity = 1
+  imageOpacity = 1,
+  filter,
+  grid
 }: {
   src: string
   alt: string
@@ -80,6 +83,10 @@ export function MarkupImage({
   savedMarkup?: string
   /** Overlay: the drawing shows through, the marks stay at full strength. */
   imageOpacity?: number
+  /** CSS filter for the picture (Values), not for the marks. */
+  filter?: string
+  /** The grid over the picture, with its options. */
+  grid?: ReferenceView
 }) {
   const box = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -137,8 +144,9 @@ export function MarkupImage({
         draggable={false}
         onLoad={(e) => setNatural({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
         className="absolute inset-0 h-full w-full object-contain"
-        style={imageOpacity < 1 ? { opacity: imageOpacity } : undefined}
+        style={imageOpacity < 1 || filter ? { ...(imageOpacity < 1 ? { opacity: imageOpacity } : {}), ...(filter ? { filter } : {}) } : undefined}
       />
+      {grid && <GridOverlay natural={natural} view={grid} />}
       {savedMarkup && <img src={savedMarkup} alt="" draggable={false} className="absolute inset-0 h-full w-full object-contain" />}
       {rect && showCanvas && (
         <canvas

@@ -57,6 +57,25 @@ export const Grey = (p: IconProps) => (
     <path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none" />
   </Icon>
 )
+/** Values: a circle in a few flat steps of grey. */
+export const Values = (p: IconProps) => (
+  <Icon {...p}>
+    <circle cx="12" cy="12" r="8" />
+    <path d="M12 4v16M12 4a8 8 0 0 1 0 16z" fill="currentColor" />
+    <path d="M12 12h8" />
+  </Icon>
+)
+export const Grid = (p: IconProps) => (
+  <Icon {...p}>
+    <rect x="4" y="4" width="16" height="16" rx="1.5" />
+    <path d="M9.33 4v16M14.67 4v16M4 9.33h16M4 14.67h16" />
+  </Icon>
+)
+export const Chevron = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M7 14l5-5 5 5" />
+  </Icon>
+)
 export const Float = (p: IconProps) => (
   <Icon {...p}>
     <rect x="3" y="7" width="12" height="13" rx="1.5" />
