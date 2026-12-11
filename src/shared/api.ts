@@ -28,6 +28,12 @@ export interface Api {
   hashFiles(paths: string[]): Promise<(string | null)[]>
   /** Which of these files no longer exist. */
   missingFiles(paths: string[]): Promise<string[]>
+  /** Choose a file to link to a session (starting near `current`); null when cancelled. */
+  pickLinkedFile(current?: string): Promise<string | null>
+  /** Open a linked file in its own app; returns a message when it can't. */
+  openLinkedFile(path: string): Promise<string | null>
+  /** Show a linked file in Explorer. */
+  revealLinkedFile(path: string): Promise<void>
   /** New paths for images after their folder moved (null where not found). */
   relinkFolder(oldDir: string, newDir: string, paths: string[]): Promise<(string | null)[]>
   /** Keep a smaller copy of a practiced reference for history; returns its path. */

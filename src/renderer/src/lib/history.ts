@@ -5,7 +5,7 @@ import type { Challenge, Folder, SessionRecord, Skill } from '@shared/types'
 import { knownSkill } from './skills'
 
 export type SessionKind = 'classic' | 'class' | 'relaxed' | 'memory' | 'free' | 'challenge' | 'redo'
-export type HasFilter = 'notes' | 'drawings' | 'marks' | 'flagged'
+export type HasFilter = 'notes' | 'drawings' | 'marks' | 'flagged' | 'links'
 export type DateRange = 'all' | '7d' | '30d' | 'year'
 
 export interface HistoryFilter {
@@ -41,7 +41,8 @@ export function sessionHas(s: SessionRecord): Record<HasFilter, boolean> {
     notes: !!s.note?.trim() || s.poses.some((p) => !!p.note?.trim()),
     drawings: s.pagePhotos.length > 0 || !!s.drawings?.length || s.poses.some((p) => !!p.capturePath || !!p.photos?.length),
     marks: s.poses.some((p) => !!p.markupPath || Object.values(p.marks ?? {}).some((list) => list.length > 0)),
-    flagged: s.poses.some((p) => p.redo)
+    flagged: s.poses.some((p) => p.redo),
+    links: !!s.links?.length
   }
 }
 
@@ -67,6 +68,7 @@ export function searchText(s: SessionRecord, ctx: HistoryContext): string {
     skill,
     s.plan.mode === 'free' ? 'free drawing' : s.plan.mode,
     s.note,
+    ...(s.links ?? []).map((l) => l.path.split(/[\\/]/).pop()),
     ...s.poses.flatMap((p) => [p.note, ...p.mistakes])
   ]
     .filter(Boolean)

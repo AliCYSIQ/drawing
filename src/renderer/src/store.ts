@@ -10,6 +10,7 @@ import {
   type FreeRun,
   type HotkeyAction,
   type ImageRef,
+  type LinkedFile,
   type LibraryData,
   type PoseResult,
   type Preset,
@@ -26,6 +27,7 @@ import { freeBeat, freePause, freeRecord, freeRestore, freeStart, freeToggle } f
 import { planFolderIds, tidyAssets, type Item, type Lib } from './lib/library'
 import { createMemory, memoryStop, type MemoryState } from './lib/memoryEngine'
 import { allSessionFiles } from './lib/review'
+import { canResume, remainingPoses, remainingRefs, resumeSlots } from './lib/resume'
 import { findSkill, normalizeSkillName, withoutSkill } from './lib/skills'
 import { activeMs, createEngine, stop, type EngineState, type Slot } from './lib/sessionEngine'
 
@@ -53,6 +55,8 @@ export interface Run {
   captures: (string | undefined)[]
   challenge?: { challengeId: string; level: number }
   redoOf?: string
+  /** Going on with the poses a stopped session left. */
+  resumeOf?: string
   returnTo: View
 }
 
@@ -130,7 +134,10 @@ interface State {
     slots: Slot[]
     challenge?: { challengeId: string; level: number }
     redoOf?: string
+    resumeOf?: string
   }): void
+  /** Go on with the poses a stopped session left; returns false when there is nothing left to draw. */
+  resumeSession(id: string): boolean
   setEngine(engine: EngineState): void
   setCapture(index: number, path: string): void
   setMemory(memory: MemoryState): void
@@ -140,7 +147,7 @@ interface State {
   /** Save the session (unless almost nothing was drawn) and go to review or back. */
   finishRun(finished: boolean, opts?: { quiet?: boolean }): void
 
-  startFree(opts: { skillId?: string; capture: boolean }): void
+  startFree(opts: { skillId?: string; capture: boolean; links?: LinkedFile[] }): void
   toggleFree(): void
   /** End free drawing: save it (with the pictures kept from the end capture) and show it. */
   endFree(drawings?: string[]): void
@@ -431,7 +438,7 @@ export const useApp = create<State>((set, get) => ({
     void window.api.setFloat(next)
   },
 
-  startRun({ plan, slots, challenge, redoOf }) {
+  startRun({ plan, slots, challenge, redoOf, resumeOf }) {
     const now = Date.now()
     const restSeconds = plan.rest.enabled ? plan.rest.seconds : 0
     const returnTo = get().view.name === 'session' ? { name: 'practice' as const } : get().view
@@ -447,6 +454,7 @@ export const useApp = create<State>((set, get) => ({
         captures: slots.map(() => undefined),
         challenge,
         redoOf,
+        resumeOf,
         returnTo
       },
       view: { name: 'session' }
@@ -454,6 +462,18 @@ export const useApp = create<State>((set, get) => ({
     void window.api.setSessionActive(true)
     // A fixed screen area would catch the app's own window; a chosen window can't.
     if (plan.capture && captureTargetOf(get().settings)?.kind === 'screen') void window.api.setCaptureProtection(true)
+  },
+
+  resumeSession(id) {
+    const s = get().sessions.find((x) => x.id === id)
+    if (!s || !canResume(s)) return false
+    const slots = resumeSlots(s, new Set(get().missing))
+    if (!slots.length) {
+      get().notify('The references this session left can’t be found any more.')
+      return false
+    }
+    get().startRun({ plan: { ...s.plan }, slots, resumeOf: s.id })
+    return true
   },
 
   setEngine(engine) {
@@ -510,6 +530,11 @@ export const useApp = create<State>((set, get) => ({
       redo: false
     }))
     const poses = run.memory ? run.results : timed
+    const remaining = finished
+      ? []
+      : run.memory
+        ? remainingRefs(run.memory, new Set(run.results.map((r) => r.imageId)))
+        : remainingPoses(run.engine)
     // Folder names now, so history can still find the session after renames.
     const { library } = get()
     const boardNames = planFolderIds(run.plan)
@@ -527,7 +552,10 @@ export const useApp = create<State>((set, get) => ({
       reviewed: false,
       pagePhotos: [],
       ...(run.challenge ? { challenge: run.challenge } : {}),
-      ...(run.redoOf ? { redoOf: run.redoOf } : {})
+      ...(run.redoOf ? { redoOf: run.redoOf } : {}),
+      ...(run.resumeOf ? { resumeOf: run.resumeOf } : {}),
+      // Stopped early: what it never reached, to resume later (challenge levels start over instead).
+      ...(remaining.length && !run.challenge ? { remaining } : {})
     }
     // Only a challenge level played to its end counts as done.
     let challenges = get().challenges
@@ -537,9 +565,10 @@ export const useApp = create<State>((set, get) => ({
     }
     set({
       run: null,
-      sessions: [...get().sessions, record],
+      // A resumed session takes over what was left: the one it continued can't be resumed twice.
+      sessions: [...get().sessions.map((s) => (s.id === run.resumeOf && s.remaining ? { ...s, remaining: undefined } : s)), record],
       challenges,
-      settings: run.challenge || run.redoOf ? get().settings : { ...get().settings, lastPlan: run.plan },
+      settings: run.challenge || run.redoOf || run.resumeOf ? get().settings : { ...get().settings, lastPlan: run.plan },
       view: run.plan.review && !opts.quiet ? { name: 'review', sessionId: record.id } : run.returnTo
     })
     // Keep a copy of each practiced reference so this session's history and
@@ -552,8 +581,8 @@ export const useApp = create<State>((set, get) => ({
     else if (!run.plan.review) get().notify(finished ? 'Session saved.' : 'Session saved. It was stopped early; the time you drew counts.')
   },
 
-  startFree({ skillId, capture }) {
-    const free = freeStart(uid(), Date.now(), { skillId, capture })
+  startFree({ skillId, capture, links }) {
+    const free = freeStart(uid(), Date.now(), { skillId, capture, links })
     set({ free, view: { name: 'session' }, settings: { ...get().settings, freeRun: free, freeCapture: capture } })
     void window.api.setSessionActive(true)
   },

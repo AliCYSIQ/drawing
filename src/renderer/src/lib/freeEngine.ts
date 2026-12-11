@@ -5,10 +5,19 @@
 // Pure, like the other engines: time comes from timestamps, so pausing is
 // exact, and the state can be saved and picked up again after a restart.
 
-import { DEFAULT_PLAN, type FreeRun, type SessionRecord } from '@shared/types'
+import { DEFAULT_PLAN, type FreeRun, type LinkedFile, type SessionRecord } from '@shared/types'
 
-export function freeStart(id: string, now: number, opts: { skillId?: string; capture: boolean }): FreeRun {
-  return { id, startedAt: now, carriedMs: 0, runningSince: now, lastSeen: now, ...(opts.skillId ? { skillId: opts.skillId } : {}), capture: opts.capture }
+export function freeStart(id: string, now: number, opts: { skillId?: string; capture: boolean; links?: LinkedFile[] }): FreeRun {
+  return {
+    id,
+    startedAt: now,
+    carriedMs: 0,
+    runningSince: now,
+    lastSeen: now,
+    ...(opts.skillId ? { skillId: opts.skillId } : {}),
+    capture: opts.capture,
+    ...(opts.links?.length ? { links: opts.links } : {})
+  }
 }
 
 /** Drawing time so far (pauses not counted). */
@@ -66,6 +75,7 @@ export function freeRecord(r: FreeRun, now: number, extra: { note?: string; draw
     reviewed: false,
     pagePhotos: [],
     ...(note ? { note } : {}),
-    ...(extra.drawings?.length ? { drawings: extra.drawings } : {})
+    ...(extra.drawings?.length ? { drawings: extra.drawings } : {}),
+    ...(r.links?.length ? { links: r.links } : {})
   }
 }

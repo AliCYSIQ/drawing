@@ -2,10 +2,12 @@ import { useEffect, useMemo, useState } from 'react'
 import { imageUrl, thumbUrl } from '@shared/api'
 import { MISTAKES, type PoseResult, type SessionRecord, type Stroke } from '@shared/types'
 import { Compare, drawingSources, ZoomPane, type DrawingSource } from '../components/Compare'
-import { ArrowLeft, ArrowRight, Camera, Check, Redo } from '../components/Icons'
+import { ArrowLeft, ArrowRight, Camera, Check, Play, Redo } from '../components/Icons'
 import { Button, IconButton } from '../components/ui'
 import { formatDuration, formatSeconds } from '../lib/schedule'
 import { filesInUse, removeSource, renameSource } from '../lib/review'
+import { canResume } from '../lib/resume'
+import { LinkedFiles } from '../components/LinkedFiles'
 import { knownSkill } from '../lib/skills'
 import { mistakeSummary } from '../lib/stats'
 import { useApp } from '../store'
@@ -223,6 +225,11 @@ function PoseReview({ sessionId }: { sessionId: string }) {
         <Button onClick={addPagePhotos} title="A photo of a whole paper page; it shows next to every pose">
           <Camera size={16} /> Add page photos
         </Button>
+        {canResume(session) && (
+          <Button onClick={() => useApp.getState().resumeSession(session.id)} title="Go on with the poses this session didn’t reach">
+            <Play size={16} /> Resume · {session.remaining!.length} left
+          </Button>
+        )}
         <Button onClick={redo} disabled={!flagged.length}>
           <Redo size={16} /> Redo flagged{flagged.length ? ` (${flagged.length})` : ''}
         </Button>
@@ -330,6 +337,8 @@ function PoseReview({ sessionId }: { sessionId: string }) {
               <span className="block text-[12px] opacity-75">Key R. Flagged poses go into “Redo flagged”.</span>
             </span>
           </button>
+
+          <LinkedFiles links={session.links ?? []} update={(fn) => updateSession(session.id, (s) => ({ ...s, links: fn(s.links ?? []) }))} />
 
           <div className="mt-auto flex items-center justify-between">
             <IconButton label="Previous pose (←)" disabled={i === 0} onClick={() => setI(i - 1)}>
@@ -483,6 +492,7 @@ function FreeReview({ session }: { session: SessionRecord }) {
               className="w-full resize-none rounded-md bg-surface p-2.5 text-ink outline-none ring-1 ring-line placeholder:text-muted/70 focus:ring-blue"
             />
           </label>
+          <LinkedFiles links={session.links ?? []} update={(fn) => updateSession(session.id, (s) => ({ ...s, links: fn(s.links ?? []) }))} />
           {shown && (
             <Button tone="ghost" className="self-start" onClick={() => setConfirmRemove({ path: shown, label: label(shown, drawings.indexOf(shown)), kind: 'photo' })}>
               Remove this picture…
