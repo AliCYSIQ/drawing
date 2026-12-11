@@ -1,23 +1,20 @@
 import { useEffect, useMemo, useState } from 'react'
 import { imageUrl, thumbUrl } from '@shared/api'
-import { MISTAKES, type PoseResult, type SessionRecord, type Stroke } from '@shared/types'
+import type { SessionRecord, Stroke } from '@shared/types'
+import { mistakeList, tagsFor } from '../lib/mistakes'
 import { Compare, drawingSources, ZoomPane, type DrawingSource } from '../components/Compare'
 import { ArrowLeft, ArrowRight, Camera, Check, Play, Redo } from '../components/Icons'
 import { Button, IconButton } from '../components/ui'
 import { formatDuration, formatSeconds } from '../lib/schedule'
 import { filesInUse, removeSource, renameSource } from '../lib/review'
 import { canResume } from '../lib/resume'
+import { endedEarly } from '../lib/progress'
 import { LinkedFiles } from '../components/LinkedFiles'
 import { OverTime, timeLine } from '../components/OverTime'
 import { ago, attemptKey, attemptsByReference, earlierAttempts, type Attempt } from '../lib/referenceHistory'
 import { knownSkill } from '../lib/skills'
 import { mistakeSummary } from '../lib/stats'
 import { useApp } from '../store'
-
-/** Pressing → after drawing a good part of a timed pose ends it early; right away, it skips it. */
-function endedEarly(p: PoseResult): boolean {
-  return p.spentMs >= Math.max(3000, p.plannedSeconds * 250)
-}
 
 function uniqueBy<T>(list: T[], key: (x: T) => string): T[] {
   const seen = new Set<string>()
@@ -77,6 +74,7 @@ function PoseReview({ sessionId, startAt = 0 }: { sessionId: string; startAt?: n
   const startRun = useApp((s) => s.startRun)
   const notify = useApp((s) => s.notify)
   const skills = useApp((s) => s.skills)
+  const tagList = mistakeList(useApp((s) => s.settings))
   const [i, setI] = useState(startAt)
   const [summary, setSummary] = useState(false)
   // Which earlier drawing of the reference shows next to this one, per pose (null: none).
@@ -104,7 +102,7 @@ function PoseReview({ sessionId, startAt = 0 }: { sessionId: string; startAt?: n
       if (e.key === 'ArrowRight') setI((v) => Math.min(count - 1, v + 1))
       else if (e.key === 'ArrowLeft') setI((v) => Math.max(0, v - 1))
       else if (e.key.toLowerCase() === 'r' && session && pose) updatePose(session.id, i, { redo: !pose.redo })
-      else if (/^[1-9]$/.test(e.key) && Number(e.key) <= MISTAKES.length) toggleMistake(MISTAKES[Number(e.key) - 1])
+      else if (/^[1-9]$/.test(e.key) && Number(e.key) <= tagList.length) toggleMistake(tagList[Number(e.key) - 1])
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -303,13 +301,13 @@ function PoseReview({ sessionId, startAt = 0 }: { sessionId: string; startAt?: n
           <div>
             <div className="pb-2 text-muted">What went wrong?</div>
             <div className="flex flex-wrap gap-1.5">
-              {MISTAKES.map((m, k) => (
+              {tagsFor(tagList, pose.mistakes).map((m, k) => (
                 <button
                   key={m}
                   type="button"
                   aria-pressed={pose.mistakes.includes(m)}
                   onClick={() => toggleMistake(m)}
-                  title={`Key ${k + 1}`}
+                  title={k < 9 ? `Key ${k + 1}` : undefined}
                   className={`h-8 rounded-full px-3 text-[13px] ring-1 transition-colors first-letter:uppercase ${
                     pose.mistakes.includes(m) ? 'bg-blue-soft text-blue ring-blue' : 'text-ink ring-line hover:ring-muted'
                   }`}
@@ -362,7 +360,7 @@ function PoseReview({ sessionId, startAt = 0 }: { sessionId: string; startAt?: n
             <IconButton label="Previous pose (←)" disabled={i === 0} onClick={() => setI(i - 1)}>
               <ArrowLeft size={18} />
             </IconButton>
-            <span className="text-center text-[12.5px] text-muted">Keys 1–7 tag, M marks</span>
+            <span className="text-center text-[12.5px] text-muted">Keys 1–{Math.min(9, tagList.length)} tag, M marks</span>
             <IconButton label="Next pose (→)" disabled={i >= count - 1} onClick={() => setI(i + 1)}>
               <ArrowRight size={18} />
             </IconButton>

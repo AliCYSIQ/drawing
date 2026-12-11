@@ -188,6 +188,8 @@ export interface MemoryOptions {
   drawSeconds: number
   /** Most attempts per reference. */
   attempts: number
+  /** Study the reference again (for the study time) before each new attempt, instead of drawing again straight away. */
+  restudy?: boolean
 }
 
 /** Something you practice, e.g. "gesture" or "hands". You keep the list yourself. */
@@ -428,6 +430,8 @@ export interface Settings {
   freeRun?: FreeRun
   /** Values and Grid over references; see lib/referenceTools.ts. */
   reference?: Partial<ReferenceView>
+  /** Your mistake tags, in the order Review offers them; none = the built-in MISTAKES. */
+  mistakeTags?: string[]
 }
 
 /** How references are shown: Values (grouped greys) and a Grid, with their options. */

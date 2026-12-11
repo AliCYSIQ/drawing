@@ -22,7 +22,18 @@ export function describeSession(s: SessionRecord, challengeName?: string): strin
 }
 
 /** One past session: opens its review; the bin deletes it (with Undo). */
-export function SessionRow({ session: s, showSkill, detail }: { session: SessionRecord; showSkill?: boolean; detail?: boolean }) {
+export function SessionRow({
+  session: s,
+  showSkill,
+  detail,
+  pick
+}: {
+  session: SessionRecord
+  showSkill?: boolean
+  detail?: boolean
+  /** Comparing sessions: a check box to pick this one. */
+  pick?: { checked: boolean; disabled: boolean; toggle: () => void }
+}) {
   const go = useApp((st) => st.go)
   const deleteSession = useApp((st) => st.deleteSession)
   const resumeSession = useApp((st) => st.resumeSession)
@@ -36,6 +47,16 @@ export function SessionRow({ session: s, showSkill, detail }: { session: Session
 
   return (
     <li className="group flex items-center gap-4 py-2.5">
+      {pick && (
+        <input
+          type="checkbox"
+          aria-label="Pick to compare"
+          checked={pick.checked}
+          disabled={pick.disabled && !pick.checked}
+          onChange={pick.toggle}
+          className="h-4 w-4 shrink-0 accent-[var(--blue)]"
+        />
+      )}
       <button
         type="button"
         onClick={() => go({ name: 'review', sessionId: s.id })}

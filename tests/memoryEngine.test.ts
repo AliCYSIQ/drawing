@@ -85,3 +85,16 @@ describe('memory engine', () => {
     ])
   })
 })
+
+describe('study again before each new attempt', () => {
+  it('goes back to studying, then draws', async () => {
+    const { createMemory, memoryAdvance, memoryAgain } = await import('../src/renderer/src/lib/memoryEngine')
+    let m = createMemory([{ imageId: 'a', imagePath: 'a', seconds: 0 }], { studySeconds: 10, drawSeconds: 0, attempts: 2, restudy: true }, 0)
+    m = memoryAdvance(m, 5000).state // study → draw
+    m = memoryAdvance(m, 9000).state // draw → reveal
+    m = memoryAgain(m, 10_000).state
+    expect(m).toMatchObject({ phase: 'study', attempt: 2, studyMs: 0 })
+    const step = memoryAdvance(m, 13_000)
+    expect(step.state).toMatchObject({ phase: 'draw', studyMs: 3000 })
+  })
+})

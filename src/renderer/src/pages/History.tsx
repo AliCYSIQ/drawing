@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { SessionRow } from '../components/SessionRow'
+import { CompareSessions } from '../components/CompareSessions'
 import { Close } from '../components/Icons'
 import { Empty, PageHeader } from '../components/ui'
 import {
@@ -58,6 +59,10 @@ export function History({ day }: { day?: string }) {
   const go = useApp((s) => s.go)
   const [filter, setFilterState] = useState<HistoryFilter>(() => (day ? { ...kept, day } : { ...kept, day: undefined }))
   const [shown, setShown] = useState(PAGE)
+  // Comparing: pick 2 to 4 sessions, then see them side by side.
+  const [picking, setPicking] = useState(false)
+  const [picked, setPicked] = useState<string[]>([])
+  const [comparing, setComparing] = useState(false)
   const setFilter = (patch: Partial<HistoryFilter>) => {
     const next = { ...filter, ...patch }
     kept = next
@@ -77,6 +82,22 @@ export function History({ day }: { day?: string }) {
   return (
     <div className="page-form">
       <PageHeader title="History">
+        {sessions.length > 1 &&
+          (picking ? (
+            <span className="flex items-center gap-2">
+              <span className="text-[12.5px] text-muted">{picked.length < 2 ? 'Pick 2 to 4 sessions' : `${picked.length} picked`}</span>
+              <button type="button" disabled={picked.length < 2} onClick={() => setComparing(true)} className="h-8 rounded-md bg-blue px-3 text-[13px] font-semibold text-bg disabled:opacity-40">
+                Compare
+              </button>
+              <button type="button" onClick={() => (setPicking(false), setPicked([]))} className="h-8 rounded-md px-2 text-[13px] text-muted hover:text-ink">
+                Cancel
+              </button>
+            </span>
+          ) : (
+            <button type="button" onClick={() => setPicking(true)} className="h-8 rounded-md px-3 text-[13px] text-blue ring-1 ring-line hover:bg-raised">
+              Compare sessions…
+            </button>
+          ))}
         <span className="tnum text-muted">
           {list.length} {list.length === 1 ? 'session' : 'sessions'}
           {list.length ? `, ${formatDuration(total / 1000)}` : ''}
@@ -176,7 +197,21 @@ export function History({ day }: { day?: string }) {
               )}
               <ul className="divide-y divide-line border-y border-line">
                 {g.sessions.map((s) => (
-                  <SessionRow key={s.id} session={s} showSkill={filter.skill === 'all'} detail />
+                  <SessionRow
+                    key={s.id}
+                    session={s}
+                    showSkill={filter.skill === 'all'}
+                    detail
+                    pick={
+                      picking
+                        ? {
+                            checked: picked.includes(s.id),
+                            disabled: picked.length >= 4,
+                            toggle: () => setPicked((p) => (p.includes(s.id) ? p.filter((x) => x !== s.id) : [...p, s.id]))
+                          }
+                        : undefined
+                    }
+                  />
                 ))}
               </ul>
             </section>
@@ -190,6 +225,7 @@ export function History({ day }: { day?: string }) {
           )}
         </>
       )}
+      {comparing && <CompareSessions sessions={sessions.filter((s) => picked.includes(s.id))} onClose={() => setComparing(false)} />}
       {filter.day && sessions.length > 0 && (
         <p className="mt-4 text-[12.5px] text-muted">
           From the Stats heatmap.{' '}
