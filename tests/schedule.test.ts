@@ -4,6 +4,7 @@ import { DEFAULT_PLAN } from '@shared/types'
 import { poolFor } from '@renderer/lib/library'
 import {
   describeBlocks,
+  poseTimeSummary,
   estimateSeconds,
   pickImages,
   recentlySeen,
@@ -136,5 +137,29 @@ describe('schedule', () => {
         { count: 1, seconds: 300 }
       ])
     ).toBe('10×30s → 1×5m')
+  })
+})
+
+describe('the time each pose had, under a review title', () => {
+  const poses = (...s: number[]) => s.map((plannedSeconds) => ({ plannedSeconds }))
+  it('one time for every pose', () => {
+    expect(poseTimeSummary(poses(120, 120, 120))).toBe('2m per pose')
+    expect(poseTimeSummary(poses(30))).toBe('30s per pose')
+  })
+  it('class blocks, in order', () => {
+    expect(poseTimeSummary(poses(30, 30, 60, 300))).toBe('2×30s → 1×1m → 1×5m')
+  })
+  it('no timer', () => {
+    expect(poseTimeSummary(poses(0, 0))).toBe('no timer')
+  })
+  it('many changes give the range', () => {
+    expect(poseTimeSummary(poses(30, 60, 30, 60, 120))).toBe('30s to 2m per pose')
+  })
+  it('memory mode gives study and draw times', () => {
+    expect(poseTimeSummary(poses(120), { studySeconds: 60, drawSeconds: 120 })).toBe('study 1m, draw 2m per reference')
+    expect(poseTimeSummary(poses(0), { studySeconds: 30, drawSeconds: 0 })).toBe('study 30s, draw until you reveal per reference')
+  })
+  it('nothing for an empty session', () => {
+    expect(poseTimeSummary([])).toBe('')
   })
 })
