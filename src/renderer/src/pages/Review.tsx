@@ -5,7 +5,7 @@ import { mistakeList, tagsFor } from '../lib/mistakes'
 import { Compare, drawingSources, ZoomPane, type DrawingSource } from '../components/Compare'
 import { ArrowLeft, ArrowRight, Camera, Check, Play, Redo } from '../components/Icons'
 import { Button, IconButton } from '../components/ui'
-import { formatDuration, formatSeconds } from '../lib/schedule'
+import { formatDuration, formatSeconds, poseTimeSummary } from '../lib/schedule'
 import { filesInUse, removeSource, renameSource } from '../lib/review'
 import { canResume } from '../lib/resume'
 import { endedEarly } from '../lib/progress'
@@ -189,6 +189,8 @@ function PoseReview({ sessionId, startAt = 0 }: { sessionId: string; startAt?: n
   }
 
   const renameImage = (source: DrawingSource, name: string) => updateSession(session.id, (s) => renameSource(s, source.path, name))
+  // How long each pose was given (memory mode: study and draw times).
+  const timeSummary = poseTimeSummary(session.poses, session.plan.mode === 'memory' ? session.plan.memory : undefined)
 
   return (
     <div className="relative flex h-full flex-col">
@@ -203,8 +205,11 @@ function PoseReview({ sessionId, startAt = 0 }: { sessionId: string; startAt?: n
               hour: 'numeric',
               minute: '2-digit'
             })}
-            {', '}
-            {session.poses.length} {session.poses.length === 1 ? 'pose' : 'poses'}, {formatDuration(session.activeMs / 1000)}
+            {' · '}
+            {session.poses.length} {session.poses.length === 1 ? 'pose' : 'poses'}
+            {timeSummary && <span data-testid="pose-time">, {timeSummary}</span>}
+            {' · '}
+            {formatDuration(session.activeMs / 1000)} in all
           </div>
         </div>
         {skills.length > 0 && (

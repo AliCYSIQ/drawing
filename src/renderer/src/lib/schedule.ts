@@ -154,3 +154,24 @@ export function formatSeconds(seconds: number): string {
 export function describeBlocks(blocks: Block[]): string {
   return blocks.map((b) => `${b.count}×${formatSeconds(b.seconds)}`).join(' → ')
 }
+
+/**
+ * The time each pose was given, for the line under a review's title:
+ * "2m per pose", "5×30s → 3×1m" (class blocks, in order), "no timer", or
+ * for memory mode the study and draw times. Read from the poses themselves,
+ * so a resumed or redone session says what it really had.
+ */
+export function poseTimeSummary(poses: { plannedSeconds: number }[], memory?: { studySeconds: number; drawSeconds: number }): string {
+  if (!poses.length) return ''
+  if (memory) return `study ${formatSeconds(memory.studySeconds)}, draw ${memory.drawSeconds ? formatSeconds(memory.drawSeconds) : 'until you reveal'} per reference`
+  const runs: Block[] = []
+  for (const p of poses) {
+    const last = runs[runs.length - 1]
+    if (last && last.seconds === p.plannedSeconds) last.count++
+    else runs.push({ count: 1, seconds: p.plannedSeconds })
+  }
+  if (runs.length === 1) return runs[0].seconds ? `${formatSeconds(runs[0].seconds)} per pose` : 'no timer'
+  if (runs.length <= 4) return describeBlocks(runs)
+  const times = poses.map((p) => p.plannedSeconds).filter(Boolean)
+  return times.length ? `${formatSeconds(Math.min(...times))} to ${formatSeconds(Math.max(...times))} per pose` : 'no timer'
+}

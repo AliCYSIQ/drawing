@@ -56,6 +56,8 @@ async function shortSession(capture: boolean) {
   }
   await page.getByRole('button', { name: 'Start drawing' }).click()
   await expect(page.getByRole('heading', { name: 'Review' })).toBeVisible({ timeout: 15_000 })
+  // The time each pose had shows under the title.
+  await expect(page.getByTestId('pose-time')).toHaveText(', 2s per pose')
 }
 
 // Collections are saved 250 ms after a change; read after that.
