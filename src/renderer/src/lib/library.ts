@@ -10,7 +10,7 @@
 // Every operation takes the library as it is and returns the new one, so the
 // page can keep the old one for Undo.
 
-import type { Asset, Folder, FolderSource, FoundFile, ImageRef, LibraryData, LibraryImage, PinterestImport, ScannedDir } from '@shared/types'
+import type { Asset, Folder, FolderSource, FoundFile, ImageRef, LibraryData, LibraryImage, PinFile, PinterestImport, ScannedDir } from '@shared/types'
 
 /** The library parts the file-manager operations change. */
 export interface Lib {
@@ -611,7 +611,11 @@ export function rescanFolder(
 
 /**
  * Put a Pinterest sync into its folder. Pins already kept anywhere keep
- * their asset (a pin is never downloaded twice). Images whose pin is gone
+ * their asset (a pin is never downloaded twice). Only pictures the folder
+ * doesn't show yet are added: a pin counts as there when the folder has an
+ * image of the same pin, file or bytes (a board can hold the same picture
+ * as two pins). Copies of one picture that earlier syncs left in the folder
+ * are taken out (`merged`), keeping the oldest. Images whose pin is gone
  * from the board are only listed in `gone`: whether to remove them is your
  * choice, and only a complete sync can say a pin is gone.
  */
@@ -621,34 +625,58 @@ export function applyPinterestSync(
   result: PinterestImport,
   newId: () => string,
   now = Date.now()
-): { data: LibraryData; added: number; gone: LibraryImage[] } {
+): { data: LibraryData; added: number; gone: LibraryImage[]; merged: number } {
   let assets = data.assets.slice()
-  const files: (FoundFile & { sourceUrl?: string; pinId?: string })[] = []
   for (const pin of result.pins) {
     const have = assets.find((a) => a.pinId === pin.pinId)
-    if (have) {
-      // Downloaded again (the old file was gone): point the asset at the new file.
-      if (have.path.toLowerCase() !== pin.path.toLowerCase()) assets = assets.map((a) => (a.id === have.id ? { ...a, path: pin.path, size: pin.size, ...(pin.sha256 ? { sha256: pin.sha256 } : {}) } : a))
-    }
+    // Downloaded again (the old file was gone): point the asset at the new file.
+    if (have && have.path.toLowerCase() !== pin.path.toLowerCase()) assets = assets.map((a) => (a.id === have.id ? { ...a, path: pin.path, size: pin.size, ...(pin.sha256 ? { sha256: pin.sha256 } : {}) } : a))
+  }
+
+  // What the folder shows already, oldest image first.
+  const byAsset = assetMap(assets)
+  const seen = { assets: new Set<string>(), pins: new Set<string>(), shas: new Set<string>(), paths: new Set<string>() }
+  const there = (x: { id?: string; pinId?: string; sha256?: string; path: string }) =>
+    (!!x.id && seen.assets.has(x.id)) || (!!x.pinId && seen.pins.has(x.pinId)) || (!!x.sha256 && seen.shas.has(x.sha256)) || seen.paths.has(x.path.toLowerCase())
+  const note = (x: { id?: string; pinId?: string; sha256?: string; path: string }) => {
+    if (x.id) seen.assets.add(x.id)
+    if (x.pinId) seen.pins.add(x.pinId)
+    if (x.sha256) seen.shas.add(x.sha256)
+    seen.paths.add(x.path.toLowerCase())
+  }
+  const extra = new Set<string>()
+  const here = data.images.filter((i) => i.folderId === folderId).sort((a, b) => a.createdAt - b.createdAt)
+  for (const i of here) {
+    const a = byAsset.get(i.assetId)
+    if (!a) continue
+    if (there(a)) extra.add(i.id)
+    else note(a)
+  }
+  const files: PinFile[] = []
+  for (const pin of result.pins) {
+    if (there({ ...pin, id: undefined })) continue
+    note({ ...pin, id: undefined })
     files.push(pin)
   }
+
   // addFiles finds pins kept before by their path; new ones get a pin id.
-  const before = { ...data, assets }
+  const before = { ...data, assets, images: extra.size ? data.images.filter((i) => !extra.has(i.id)) : data.images }
   const pinIds = new Map(result.pins.map((p) => [p.path.toLowerCase(), p.pinId]))
   const r = addFiles(before, files, folderId, 'pinterest', 'stored', newId, now)
   const out = { ...r.data, assets: r.data.assets.map((a) => (a.pinId || !pinIds.has(a.path.toLowerCase()) ? a : { ...a, pinId: pinIds.get(a.path.toLowerCase()) })) }
   const complete = !result.report.partial && !result.report.limited
   const onBoard = new Set(result.pins.map((p) => p.pinId))
+  const shasOnBoard = new Set(result.pins.flatMap((p) => (p.sha256 ? [p.sha256] : [])))
   const byId = assetMap(out.assets)
   const gone = complete
     ? out.images.filter((i) => {
         if (i.folderId !== folderId) return false
-        const pin = byId.get(i.assetId)?.pinId
-        return !!pin && !onBoard.has(pin)
+        const a = byId.get(i.assetId)
+        return !!a?.pinId && !onBoard.has(a.pinId) && !(a.sha256 && shasOnBoard.has(a.sha256))
       })
     : []
   const folders = out.folders.map((f) => (f.id === folderId && f.source?.kind === 'pinterest' ? { ...f, source: { ...f.source, syncedAt: now } } : f))
-  return { data: { ...out, folders }, added: r.added, gone }
+  return { data: { ...out, folders }, added: r.added, gone, merged: extra.size }
 }
 
 // ---------------------------------------------------------------------------

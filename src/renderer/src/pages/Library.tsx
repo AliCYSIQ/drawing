@@ -30,7 +30,7 @@ export function cleanError(err: unknown): string {
 }
 
 /** Say plainly what a sync got, and why it got less than the board holds. */
-export function syncMessage(r: PinterestImport, added: number): string {
+export function syncMessage(r: PinterestImport, added: number, merged = 0): string {
   const { found, expected, failed, limited, skipped, diagnostics: d } = r.report
   const parts: string[] = [`${r.pins.length} images from “${r.name}”${added ? ` (${added} new)` : ''}.`]
   const of = expected ? `${found} of ${expected}` : `${found}`
@@ -39,6 +39,7 @@ export function syncMessage(r: PinterestImport, added: number): string {
   else if (d?.stop === 'rss') parts.push('Only Pinterest’s short RSS feed could be read (its latest pins); images you had are kept. Sync again later for the rest.')
   else if (d?.stop === 'failed') parts.push(`Pinterest stopped answering after ${of} pins${pages}; images you had are kept. Sync again for the rest.`)
   else if (d?.stop === 'short') parts.push(`Pinterest listed only ${of} pins${pages}${skipped ? `, plus ${skipped} that aren’t pictures` : ''}; images you had are kept. Sync again later.`)
+  if (merged) parts.push(`Removed ${merged} ${merged === 1 ? 'copy' : 'copies'} of pictures the folder already had.`)
   if (failed) parts.push(`${failed} could not be downloaded; Sync again retries them.`)
   if (skipped && d?.stop !== 'short') parts.push(`${skipped} ${skipped === 1 ? 'item is not a picture' : 'items are not pictures'} (videos, stories) and ${skipped === 1 ? 'was' : 'were'} left out.`)
   return parts.join(' ')
@@ -345,13 +346,13 @@ export function Library({ folderId: asked }: { folderId?: string }) {
     setBusy('Syncing…')
     try {
       const r = await window.api.importPinterest(f.id, f.source.url, knownPins())
-      let out = { added: 0, gone: [] as LibraryImage[] }
+      let out = { added: 0, gone: [] as LibraryImage[], merged: 0 }
       changeLibrary('sync', (l) => {
         const s = applyPinterestSync(l, f.id, r, uid)
         out = s
         return s.data
       })
-      notify(syncMessage(r, out.added))
+      notify(syncMessage(r, out.added, out.merged))
       // Pins that left the board are only removed if you say so.
       if (out.gone.length) setGone({ folderId: f.id, images: out.gone })
       void useApp.getState().checkMissing()

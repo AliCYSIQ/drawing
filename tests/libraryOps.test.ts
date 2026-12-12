@@ -300,6 +300,47 @@ describe('Pinterest sync', () => {
     const again = applyPinterestSync(copy, 'c1', pins(['1']), counter('t'))
     expect(again.data.assets).toHaveLength(1)
   })
+
+  // Two pins of one picture: the bytes match, the pin ids and files don't.
+  const samePicture = (ids: string[], same: Record<string, string>, report: Partial<PinterestImport['report']> = {}): PinterestImport => {
+    const p = pins(ids, report)
+    return { ...p, pins: p.pins.map((x) => ({ ...x, sha256: same[x.pinId] ?? `sha-${x.pinId}` })) }
+  }
+
+  it('the same picture pinned twice is added once, and resyncing never adds it again', () => {
+    const board = samePicture(['1', '2', '3'], { '3': 'sha-1' })
+    const first = applyPinterestSync(start(), 'b', board, counter(), 1)
+    expect(first.data.images).toHaveLength(2)
+    let d = first.data
+    for (let n = 0; n < 3; n++) {
+      const again = applyPinterestSync(d, 'b', board, counter(`s${n}`), 2 + n)
+      expect(again.added).toBe(0)
+      expect(again.merged).toBe(0)
+      expect(again.gone).toEqual([])
+      d = again.data
+    }
+    expect(d.images).toHaveLength(2)
+    // Only the new pin is added.
+    expect(applyPinterestSync(d, 'b', samePicture(['1', '2', '3', '4'], { '3': 'sha-1' }), counter('n')).added).toBe(1)
+  })
+
+  it('copies of one picture that older syncs left in the folder are taken out, oldest kept', () => {
+    const first = applyPinterestSync(start(), 'b', samePicture(['1', '2'], {}), counter(), 1)
+    const a1 = first.data.images.find((i) => i.name === '1')!
+    const d: LibraryData = { ...first.data, images: [...first.data.images, { ...a1, id: 'dup-a', createdAt: 5 }, { ...a1, id: 'dup-b', createdAt: 6 }] }
+    const again = applyPinterestSync(d, 'b', samePicture(['1', '2'], {}), counter('s'))
+    expect(again.merged).toBe(2)
+    expect(again.added).toBe(0)
+    expect(again.data.images.map((i) => i.id)).toEqual(first.data.images.map((i) => i.id))
+  })
+
+  it('a pin is not called gone while another pin on the board shows the same picture', () => {
+    const first = applyPinterestSync(start(), 'b', samePicture(['1', '2'], { '2': 'sha-1' }), counter(), 1)
+    expect(first.data.images.map((i) => i.name)).toEqual(['1'])
+    const again = applyPinterestSync(first.data, 'b', samePicture(['2'], { '2': 'sha-1' }), counter('s'))
+    expect(again.gone).toEqual([])
+    expect(again.added).toBe(0)
+  })
 })
 
 describe('tidying stored files after a restart', () => {

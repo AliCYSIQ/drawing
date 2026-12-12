@@ -378,7 +378,11 @@ export async function importPinterest(
 async function downloadPin(dir: string, pin: PinImage, existing: Map<string, string>): Promise<PinFile & { fresh?: boolean }> {
   const pinUrl = `https://www.pinterest.com/pin/${pin.id}/`
   const have = existing.get(pin.id)
-  if (have) return { ...(await found(have)), pinId: pin.id, sourceUrl: pinUrl }
+  if (have) {
+    // Hashed so the library can tell two pins of the same picture apart from new ones.
+    const bytes = await readFile(have)
+    return { path: have, id: imageId(have), size: bytes.length, sha256: sha256(bytes), pinId: pin.id, sourceUrl: pinUrl }
+  }
   let got: { bytes: Buffer; type: string | null }
   try {
     got = await download(pin.url, { 'User-Agent': PINTEREST_UA })
