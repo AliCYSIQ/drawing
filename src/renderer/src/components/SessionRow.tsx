@@ -5,7 +5,8 @@ import { firstNote, sessionHas } from '../lib/history'
 import { canResume } from '../lib/resume'
 import { describeBlocks, formatDuration, planBlocks } from '../lib/schedule'
 import { useApp } from '../store'
-import { Camera, Link, Pen, Redo, Trash } from './Icons'
+import { Camera, Link, Pen, Play, Redo, Trash } from './Icons'
+import { TimelapseDialog } from './Timelapse'
 
 /** How a session is described in lists: its mode, challenge level or redo. */
 export function describeSession(s: SessionRecord, challengeName?: string): string {
@@ -40,6 +41,7 @@ export function SessionRow({
   const challenges = useApp((st) => st.challenges)
   const skills = useApp((st) => st.skills)
   const [confirm, setConfirm] = useState(false)
+  const [watching, setWatching] = useState(false)
   const skill = skills.find((k) => k.id === s.plan.skillId)?.name
   const has = sessionHas(s)
   const note = detail ? firstNote(s) : undefined
@@ -100,6 +102,18 @@ export function SessionRow({
           {s.plan.mode === 'free' ? 'Free' : s.reviewed ? 'Reviewed' : s.finished ? 'Not reviewed' : 'Stopped early'}
         </span>
       </button>
+      {detail && has.timelapse && (
+        <button
+          type="button"
+          aria-label="Watch the timelapse"
+          title="Watch the timelapse"
+          onClick={() => setWatching(true)}
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-blue ring-1 ring-blue/50 hover:bg-blue-soft"
+        >
+          <Play size={14} />
+        </button>
+      )}
+      {watching && <TimelapseDialog session={s} onClose={() => setWatching(false)} />}
       {canResume(s) && (
         <button
           type="button"

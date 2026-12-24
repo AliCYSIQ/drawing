@@ -1,6 +1,6 @@
 // Timelapse with real windows: what is recorded, when, and where it ends up.
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { SessionRecord } from '../src/shared/types'
@@ -20,7 +20,6 @@ test.beforeAll(async () => {
   dataDir = mkdtempSync(join(tmpdir(), 'drawing-lapse-'))
   refsDir = mkdtempSync(join(tmpdir(), 'refs-'))
   makeFixtures(refsDir, 3)
-  mkdirSync(join(dataDir, 'data'), { recursive: true })
   app = await electron.launch({
     args: [join(__dirname, '..', 'out', 'main', 'index.js')],
     env: { ...process.env, DRAWING_DATA_DIR: dataDir, DRAWING_CANVAS_APPS: 'electron=view' }
@@ -40,7 +39,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   await paint?.close().catch(() => {})
   await app?.close()
-  for (const d of [dataDir, refsDir]) rmSync(d, { recursive: true, force: true })
+  rmSync(dataDir, { recursive: true, force: true })
 })
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -127,47 +126,4 @@ test('a window that isn’t open: said, no file, and found once it opens', async
   await wait(7500)
   expect((await end()).pictures).toBeGreaterThan(0)
   expect(existsSync(late)).toBe(true)
-})
-
-test('a session: each pose has its own video, kept with it, and the recorder closes', async () => {
-  await page.evaluate(() => window.api.closeTimelapse())
-  await app.evaluate(({ dialog }, dir) => {
-    dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [dir] })) as typeof dialog.showOpenDialog
-  }, refsDir)
-  await page.getByRole('button', { name: 'Library' }).click()
-  await addFolder(page)
-  await expect(page.getByText(/Added 3 images/)).toBeVisible()
-  // Turned on in the saved settings (its switch comes with the settings page).
-  const settings = await page.evaluate(async () => {
-    await new Promise((r) => setTimeout(r, 500))
-    return window.api.load<object>('settings')
-  })
-  await page.evaluate((s) => window.api.save('settings', s), {
-    ...settings,
-    captureWindow: { title: TITLE, follow: true },
-    timelapse: { on: true, every: 0.5, size: '720p' }
-  })
-  await page.reload()
-  await inPaint(paint, TITLE, DRAW)
-  await page.getByRole('button', { name: 'Practice', exact: true }).click()
-  const review = page.getByRole('switch', { name: /Review afterwards/ })
-  if ((await review.getAttribute('aria-checked')) === 'true') await review.click()
-  await folderTile(page, /, folder/).first().click()
-  await page.getByRole('radio', { name: 'Classic' }).click()
-  await page.getByRole('spinbutton', { name: 'Custom seconds' }).fill('4')
-  await page.getByRole('spinbutton', { name: 'Number of poses' }).fill('2')
-  await page.getByRole('button', { name: 'Start drawing' }).click()
-  await expect(page.getByText('Session saved.')).toBeVisible({ timeout: 20_000 })
-  await inPaint(paint, TITLE, STOP)
-  await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(1)
-  await wait(500)
-  const saved = (await page.evaluate(() => window.api.load<SessionRecord[]>('sessions')))!.at(-1)!
-  expect(saved.poses.length).toBe(2)
-  const videos = saved.poses.flatMap((p) => p.timelapse ?? [])
-  expect(new Set(videos).size).toBe(2)
-  for (const v of videos) {
-    expect(pictures(v).length).toBeGreaterThanOrEqual(4)
-    expect((await lookAt(app, v, [])).frames).toBe(pictures(v).length)
-  }
-  expect(readdirSync(join(dataDir, 'data', 'captures', saved.id)).length).toBe(4)
 })

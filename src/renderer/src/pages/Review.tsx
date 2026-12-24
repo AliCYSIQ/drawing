@@ -11,6 +11,7 @@ import { filesInUse, removeSource, renameSource } from '../lib/review'
 import { canResume } from '../lib/resume'
 import { endedEarly } from '../lib/progress'
 import { LinkedFiles } from '../components/LinkedFiles'
+import { TimelapseButton } from '../components/Timelapse'
 import { OverTime, timeLine } from '../components/OverTime'
 import { ago, attemptKey, attemptsByReference, earlierAttempts, type Attempt } from '../lib/referenceHistory'
 import { knownSkill } from '../lib/skills'
@@ -305,6 +306,8 @@ function PoseReview({ sessionId, startAt = 0 }: { sessionId: string; startAt?: n
             </div>
           </div>
 
+          <TimelapseButton key={i} session={session} pose={i} className="shrink-0 self-start" />
+
           <div>
             <div className="pb-2 text-muted">What went wrong?</div>
             <div className="flex flex-wrap gap-1.5">
@@ -516,6 +519,7 @@ function FreeReview({ session }: { session: SessionRecord }) {
             />
           </label>
           <LinkedFiles links={session.links ?? []} update={(fn) => updateSession(session.id, (s) => ({ ...s, links: fn(s.links ?? []) }))} />
+          <TimelapseButton session={session} className="self-start" />
           {shown && <FixCropButton sessionId={session.id} path={shown} className="self-start" />}
           {shown && (
             <Button tone="ghost" className="self-start" onClick={() => setConfirmRemove({ path: shown, label: label(shown, drawings.indexOf(shown)), kind: 'photo' })}>

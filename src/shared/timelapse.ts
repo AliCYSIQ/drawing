@@ -41,6 +41,8 @@ export interface TimelapseHead {
   height: number
   fps: number
   every: number
+  /** Video pixels per pixel of the window. */
+  scale?: number
   startedAt: number
 }
 

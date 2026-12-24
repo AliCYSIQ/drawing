@@ -33,7 +33,7 @@ import { backupsDir, listBackups, resetData, restoreBackup, restoreZip, savesFro
 import { dataDir, exportZip, load, loadAllMarks, save, saveMarks } from './store'
 import { migrateDataDir } from './migrate'
 import { cleanSessionFiles, type SessionFileUse } from './sessionFiles'
-import { attachTimelapse, beginTimelapse, closeTimelapse, dropRecorder, endTimelapse, pauseTimelapse, timelapseRunning } from './timelapse'
+import { attachTimelapse, beginTimelapse, closeTimelapse, dropRecorder, endTimelapse, pauseTimelapse, readRecording, timelapseRunning } from './timelapse'
 import type { TimelapseOptions } from '@shared/timelapse'
 import { attachUpdater, checkForUpdates, getUpdateStatus, installUpdate, releasesUrl } from './updater'
 import { cutAgain, wholeOf } from './wholePictures'
@@ -48,7 +48,7 @@ process.on('uncaughtException', (err) => log('error', `Main process: ${err.stack
 process.on('unhandledRejection', (err) => log('error', `Main process (promise): ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`))
 
 protocol.registerSchemesAsPrivileged([
-  { scheme: 'ref', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }
+  { scheme: 'ref', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } }
 ])
 
 const preload = join(__dirname, '../preload/index.js')
@@ -124,11 +124,15 @@ function saveBeforeClose(w: BrowserWindow): void {
   })
 }
 
-/** ref://image/?path=… serves a local image; ref://thumb/?path=…&size=… a cached thumbnail. */
+/** ref://video/?path=… serves a recorded timelapse; ref://image/?path=… serves a local image; ref://thumb/?path=…&size=… a cached thumbnail. */
 function registerProtocol(): void {
   protocol.handle('ref', async (req) => {
     const url = new URL(req.url)
     let path = url.searchParams.get('path') ?? ''
+    if (url.hostname === 'video') {
+      if (!isCaptureFile(path) || !/\.mp4$/i.test(path)) return new Response('Not a timelapse', { status: 400 })
+      return serve(path)
+    }
     // `fallback`: the kept copy of a reference, used once the original is gone.
     const fallback = url.searchParams.get('fallback')
     if (fallback && isImagePath(fallback) && !existsSync(path)) path = fallback
@@ -138,12 +142,20 @@ function registerProtocol(): void {
       const size = Math.min(1024, Math.max(64, Number(url.searchParams.get('size')) || 320))
       file = (await thumbnail(path, size).catch(() => null)) ?? path
     }
-    try {
-      return await net.fetch(pathToFileURL(file).toString())
-    } catch {
-      return new Response('Not found', { status: 404 })
-    }
+    return serve(file)
   })
+}
+
+/** The app's own page may read what it is served (to draw it into a timelapse); no other page can reach ref://. */
+async function serve(file: string): Promise<Response> {
+  try {
+    const res = await net.fetch(pathToFileURL(file).toString())
+    const headers = new Headers(res.headers)
+    headers.set('Access-Control-Allow-Origin', '*')
+    return new Response(res.body, { status: res.status, headers })
+  } catch {
+    return new Response('Not found', { status: 404, headers: { 'Access-Control-Allow-Origin': '*' } })
+  }
 }
 
 // The screen must not dim or sleep in the middle of a pose.
@@ -260,6 +272,7 @@ function registerIpc(): void {
   handle('timelapse:pause', (paused: boolean) => pauseTimelapse(paused))
   handle('timelapse:end', () => endTimelapse())
   handle('timelapse:close', () => closeTimelapse())
+  handle('timelapse:read', (video: string) => (isCaptureFile(video) ? readRecording(video) : null))
 
   ipcMain.on('window:minimize', () => main?.minimize())
   ipcMain.on('window:toggleMaximize', () => (main?.isMaximized() ? main.unmaximize() : main?.maximize()))
@@ -326,14 +339,14 @@ function registerIpc(): void {
     if (level !== 'warn' && level !== 'error') return
     log(level, `Page: ${String(message).slice(0, 4000)}`)
   })
-  handle('data:export', async () => {
+  handle('data:export', async (timelapses?: boolean) => {
     const stamp = new Date().toISOString().slice(0, 10)
     const r = await dialog.showSaveDialog(main!, {
       defaultPath: `drawing-practice-backup-${stamp}.zip`,
       filters: [{ name: 'Zip', extensions: ['zip'] }]
     })
     if (r.canceled || !r.filePath) return null
-    await exportZip(r.filePath)
+    await exportZip(r.filePath, timelapses !== false)
     return r.filePath
   })
 }

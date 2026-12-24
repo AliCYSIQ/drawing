@@ -116,7 +116,7 @@ export function windowsTar(): string {
 }
 
 /** Zip the data folder (without the thumbnail cache, and without older backups, so zips don't grow inside each other) using Windows' built-in tar. */
-export async function exportZip(target: string): Promise<void> {
+export async function exportZip(target: string, timelapses = true): Promise<void> {
   await mkdir(dataDir(), { recursive: true })
-  await promisify(execFile)(windowsTar(), ['-a', '-c', '-f', target, '--exclude', 'thumbs', '--exclude', 'backups', '-C', dataDir(), '.'])
+  await promisify(execFile)(windowsTar(), ['-a', '-c', '-f', target, '--exclude', 'thumbs', '--exclude', 'backups', ...(timelapses ? [] : ['--exclude', 'timelapse-*']), '-C', dataDir(), '.'])
 }
