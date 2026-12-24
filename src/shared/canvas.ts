@@ -53,14 +53,12 @@ const right = (b: Box) => b.x + b.width
 const bottom = (b: Box) => b.y + b.height
 
 /**
- * The canvas area in pixels of the window's picture. Depending on how a
- * window draws its frame, its picture shows the whole window, the window
- * without its invisible border, or only the inside; the picture's shape
- * tells which. Null when none fits: a wrong guess would cut the drawing.
+ * The part of the screen a window's picture shows. Depending on how a window
+ * draws its frame, that is the whole window, the window without its
+ * invisible border, or only the inside; the picture's shape tells which.
+ * Null when none fits: a wrong guess would cut the drawing.
  */
-export function canvasInPicture(info: CanvasInfo, width: number, height: number, asked: { width: number; height: number }): Box | null {
-  const c = info.canvas
-  if (!c) return null
+function shownInPicture(info: CanvasInfo, width: number, height: number, asked: { width: number; height: number }): Box | null {
   const fits = [info.window, info.frame, info.client]
     .filter((r) => r.width > 0 && r.height > 0)
     .map((r) => {
@@ -69,13 +67,29 @@ export function canvasInPicture(info: CanvasInfo, width: number, height: number,
     })
     .sort((a, b) => a.off - b.off)
   const best = fits[0]
-  if (!best || best.off > 2) return null
-  const kx = width / best.r.width
-  const ky = height / best.r.height
-  const x = Math.max(0, Math.round((c.x - best.r.x) * kx))
-  const y = Math.max(0, Math.round((c.y - best.r.y) * ky))
-  const box = { x, y, width: Math.min(width, Math.round((right(c) - best.r.x) * kx)) - x, height: Math.min(height, Math.round((bottom(c) - best.r.y) * ky)) - y }
+  return !best || best.off > 2 ? null : best.r
+}
+
+/** The canvas area in pixels of the window's picture. */
+export function canvasInPicture(info: CanvasInfo, width: number, height: number, asked: { width: number; height: number }): Box | null {
+  const c = info.canvas
+  const shown = c && shownInPicture(info, width, height, asked)
+  if (!c || !shown) return null
+  const kx = width / shown.width
+  const ky = height / shown.height
+  const x = Math.max(0, Math.round((c.x - shown.x) * kx))
+  const y = Math.max(0, Math.round((c.y - shown.y) * ky))
+  const box = { x, y, width: Math.min(width, Math.round((right(c) - shown.x) * kx)) - x, height: Math.min(height, Math.round((bottom(c) - shown.y) * ky)) - y }
   return box.width >= 50 && box.height >= 50 ? box : null
+}
+
+/** A point of the screen as shares (0–1) of the window's picture; null when it isn't in it. */
+export function pointInPicture(p: { x: number; y: number }, info: CanvasInfo, width: number, height: number): { x: number; y: number } | null {
+  const shown = shownInPicture(info, width, height, { width, height })
+  if (!shown) return null
+  const x = (p.x - shown.x) / shown.width
+  const y = (p.y - shown.y) / shown.height
+  return x >= 0 && x < 1 && y >= 0 && y < 1 ? { x, y } : null
 }
 
 type Colour = [number, number, number]

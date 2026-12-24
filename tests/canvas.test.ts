@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { boxToCrop, canvasInPicture, findCut, paperInArea, paperInWindow, type Box } from '../src/shared/canvas'
+import { boxToCrop, canvasInPicture, findCut, paperInArea, paperInWindow, pointInPicture, type Box } from '../src/shared/canvas'
 
 type Rgb = [number, number, number]
 const GREY: Rgb = [38, 38, 41]
@@ -173,4 +173,16 @@ describe('the canvas area in the picture', () => {
 
 it('a box as shares of its picture', () => {
   expect(boxToCrop({ x: 100, y: 50, width: 200, height: 100 }, 400, 200)).toEqual({ x: 0.25, y: 0.25, width: 0.5, height: 0.5 })
+})
+
+describe('pointInPicture', () => {
+  const info = { window: { x: 92, y: 100, width: 416, height: 308 }, frame: { x: 100, y: 100, width: 400, height: 300 }, client: { x: 101, y: 130, width: 398, height: 269 } }
+  it('is measured from what the picture shows', () => {
+    expect(pointInPicture({ x: 300, y: 250 }, info, 400, 300)).toEqual({ x: 0.5, y: 0.5 })
+    expect(pointInPicture({ x: 300, y: 250 }, info, 200, 150)).toEqual({ x: 0.5, y: 0.5 })
+  })
+  it('null outside the window, or when the picture fits nothing', () => {
+    expect(pointInPicture({ x: 50, y: 250 }, info, 400, 300)).toBeNull()
+    expect(pointInPicture({ x: 300, y: 250 }, info, 400, 100)).toBeNull()
+  })
 })

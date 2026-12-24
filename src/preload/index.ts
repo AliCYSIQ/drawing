@@ -55,6 +55,12 @@ const api: Api = {
   cutAgain: (path, crop) => ipcRenderer.invoke('capture:cutAgain', path, crop),
   setCaptureProtection: (on) => ipcRenderer.invoke('capture:protect', on),
 
+  beginTimelapse: (target, sessionId, options) => ipcRenderer.invoke('timelapse:begin', target, sessionId, options),
+  pauseTimelapse: (paused) => ipcRenderer.invoke('timelapse:pause', paused),
+  endTimelapse: () => ipcRenderer.invoke('timelapse:end'),
+  closeTimelapse: () => ipcRenderer.invoke('timelapse:close'),
+  onTimelapseProblem: (cb) => on('timelapse:problem', cb),
+
   minimize: () => ipcRenderer.send('window:minimize'),
   toggleMaximize: () => ipcRenderer.send('window:toggleMaximize'),
   close: () => ipcRenderer.send('window:close'),

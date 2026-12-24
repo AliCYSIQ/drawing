@@ -76,6 +76,7 @@ export function freeRecord(r: FreeRun, now: number, extra: { note?: string; draw
     pagePhotos: [],
     ...(note ? { note } : {}),
     ...(extra.drawings?.length ? { drawings: extra.drawings } : {}),
+    ...(r.timelapse?.length ? { timelapse: r.timelapse } : {}),
     ...(r.links?.length ? { links: r.links } : {})
   }
 }

@@ -33,6 +33,8 @@ import { backupsDir, listBackups, resetData, restoreBackup, restoreZip, savesFro
 import { dataDir, exportZip, load, loadAllMarks, save, saveMarks } from './store'
 import { migrateDataDir } from './migrate'
 import { cleanSessionFiles, type SessionFileUse } from './sessionFiles'
+import { attachTimelapse, beginTimelapse, closeTimelapse, dropRecorder, endTimelapse, pauseTimelapse, timelapseRunning } from './timelapse'
+import type { TimelapseOptions } from '@shared/timelapse'
 import { attachUpdater, checkForUpdates, getUpdateStatus, installUpdate, releasesUrl } from './updater'
 import { cutAgain, wholeOf } from './wholePictures'
 import { loadWindowState, trackWindowState } from './windowState'
@@ -52,11 +54,11 @@ protocol.registerSchemesAsPrivileged([
 const preload = join(__dirname, '../preload/index.js')
 let main: BrowserWindow | null = null
 
-function loadRenderer(w: BrowserWindow, hash = ''): void {
+function loadRenderer(w: BrowserWindow, hash = '', html = 'index.html'): void {
   if (process.env.ELECTRON_RENDERER_URL) {
-    w.loadURL(`${process.env.ELECTRON_RENDERER_URL}${hash ? `#${hash}` : ''}`)
+    w.loadURL(`${process.env.ELECTRON_RENDERER_URL}${html === 'index.html' ? '' : `/${html}`}${hash ? `#${hash}` : ''}`)
   } else {
-    w.loadFile(join(__dirname, '../renderer/index.html'), hash ? { hash } : undefined)
+    w.loadFile(join(__dirname, '../renderer', html), hash ? { hash } : undefined)
   }
 }
 
@@ -80,6 +82,8 @@ function createWindow(): void {
   })
   main.on('unresponsive', () => log('warn', `Window stopped responding (float ${JSON.stringify(getFloat())})`))
   main.on('responsive', () => log('info', 'Window responds again'))
+  // The hidden recorder must never keep the app open.
+  main.on('closed', dropRecorder)
   main.on('maximize', () => main?.webContents.send('window:maximized', true))
   main.on('unmaximize', () => main?.webContents.send('window:maximized', false))
   // Links open in the real browser, never inside the app.
@@ -107,7 +111,12 @@ function saveBeforeClose(w: BrowserWindow): void {
       clearTimeout(timer)
       ipcMain.removeListener('app:flushed', done)
       savedBeforeClose = true
-      if (!w.isDestroyed()) w.close()
+      const close = () => {
+        if (!w.isDestroyed()) w.close()
+      }
+      if (!timelapseRunning()) return close()
+      // Finish the timelapse's file; what is written already plays even without this.
+      void Promise.race([closeTimelapse().catch(() => {}), new Promise((r) => setTimeout(r, 2000))]).then(close)
     }
     const timer = setTimeout(done, 2000)
     ipcMain.once('app:flushed', done)
@@ -247,6 +256,11 @@ function registerIpc(): void {
   // float window over the canvas doesn't end up in the drawing.
   handle('capture:protect', (on: boolean) => main?.setContentProtection(on))
 
+  handle('timelapse:begin', (target: CaptureTarget, sessionId: string, options: TimelapseOptions) => beginTimelapse(target, sessionId, options))
+  handle('timelapse:pause', (paused: boolean) => pauseTimelapse(paused))
+  handle('timelapse:end', () => endTimelapse())
+  handle('timelapse:close', () => closeTimelapse())
+
   ipcMain.on('window:minimize', () => main?.minimize())
   ipcMain.on('window:toggleMaximize', () => (main?.isMaximized() ? main.unmaximize() : main?.maximize()))
   ipcMain.on('window:close', () => main?.close())
@@ -330,6 +344,7 @@ function reloadWithNewData(): void {
   setFloat({ ...DEFAULT_FLOAT, ...getFloat(), on: false, clickThrough: false })
   setSessionActive(false)
   keepAwake(false)
+  dropRecorder()
   // Saves start again once the new page has loaded; the old one's pending saves are dropped.
   main.webContents.once('did-finish-load', unfreezeSaves)
   main.webContents.reload()
@@ -347,6 +362,7 @@ function watchCrashes(): void {
     setFloat({ ...DEFAULT_FLOAT, ...getFloat(), on: false, clickThrough: false })
     setSessionActive(false)
     keepAwake(false)
+    void closeTimelapse()
     loadRenderer(main)
   })
 }
@@ -383,6 +399,11 @@ if (!single) {
     }
     registerProtocol()
     registerIpc()
+    attachTimelapse({
+      load: (w) => loadRenderer(w, '', 'recorder.html'),
+      preload: join(__dirname, '../preload/recorder.js'),
+      onProblem: (message) => main?.webContents.send('timelapse:problem', message)
+    })
     watchCrashes()
     createWindow()
   })

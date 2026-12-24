@@ -56,7 +56,7 @@ export function pickRegion(
   })
 }
 
-function sessionDir(sessionId: string): string {
+export function sessionDir(sessionId: string): string {
   return dataDir('captures', sessionId.replace(/[^a-zA-Z0-9_-]/g, ''))
 }
 
@@ -136,6 +136,17 @@ export async function windowPreview(id: string): Promise<string | null> {
   return s && !s.thumbnail.isEmpty() ? s.thumbnail.toDataURL() : null
 }
 
+/** The chosen window's source id now, or why it can't be used. No picture is taken. */
+export async function findSource(chosen: CaptureWindow): Promise<{ id: string } | { error: string }> {
+  const match = findWindow((await openWindows({ width: 0, height: 0 })).map((s) => ({ id: s.id, name: s.name })), chosen)
+  return 'id' in match ? { id: match.id } : { error: notFound(match.error, chosen.title) }
+}
+
+const notFound = (why: 'gone' | 'ambiguous', title: string): string =>
+  why === 'ambiguous'
+    ? `Several open windows look like “${title}”. Choose the window again.`
+    : `The window “${title}” isn't open, or it is minimized. Open or restore it, then try again.`
+
 /** The size to ask a window's picture in: its own size when known, so lines stay sharp. */
 function pictureSize(info: CanvasInfo | null): { width: number; height: number } {
   return info && info.window.width > 0 && info.window.height > 0 ? { width: Math.round(info.window.width), height: Math.round(info.window.height) } : fullSize()
@@ -179,14 +190,7 @@ export async function captureWindow(chosen: CaptureWindow, sessionId: string, in
     sources.map((s) => ({ id: s.id, name: s.name })),
     chosen
   )
-  if ('error' in match) {
-    return {
-      error:
-        match.error === 'ambiguous'
-          ? `Several open windows look like “${chosen.title}”. Choose the window again.`
-          : `The window “${chosen.title}” isn't open, or it is minimized. Open or restore it, then try again.`
-    }
-  }
+  if ('error' in match) return { error: notFound(match.error, chosen.title) }
   const source = sources.find((s) => s.id === match.id)!
   const img = source.thumbnail
   if (img.isEmpty()) return { error: `The window “${match.title}” gave no picture. Is it minimized?`, hint: match.id, title: match.title }
