@@ -1,12 +1,27 @@
-// Watching a timelapse: the dialog Review and History open, and the settings.
+// Watching a timelapse and sharing it: the dialog Review and History open,
+// and the settings for recording.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { SessionRecord } from '@shared/types'
 import { DEFAULT_TIMELAPSE, type TimelapseSettings, type TimelapseSize } from '@shared/timelapse'
-import { drawingVideos, planMovie, shotAt, type MoviePlan } from '../lib/movie'
+import {
+  DEFAULT_MOVIE,
+  drawingVideos,
+  hasZoomedIn,
+  layoutLook,
+  planMovie,
+  shotAt,
+  type Corner,
+  type Drawing,
+  type Look,
+  type LookLayout,
+  type MovieLength,
+  type MoviePlan,
+  type MovieSetup
+} from '../lib/movie'
 import type { Movie } from '../moviePlayer'
 import { useApp } from '../store'
-import { ArrowLeft, ArrowRight, Close, Pause, Play } from './Icons'
+import { ArrowLeft, ArrowRight, Close, Copy, Pause, Play } from './Icons'
 import { Button, IconButton, Segmented, Toggle } from './ui'
 
 /** Shows only when the session (or this pose of it) has a timelapse. */
@@ -28,16 +43,19 @@ export function TimelapseDialog({ session, pose, onClose }: { session: SessionRe
   const drawings = useMemo(() => drawingVideos(session), [session])
   const [at, setAt] = useState(() => Math.max(0, drawings.findIndex((d) => d.pose === pose)))
   const shown = drawings[Math.min(at, drawings.length - 1)]
-  const videos = useMemo(() => (shown ? [shown.videos] : []), [shown])
-  const player = useMovie(videos)
+  const chosen = useMemo(() => (shown ? [shown] : []), [shown])
+  const saved = useApp((s) => s.settings.movie)
+  const setup: MovieSetup = useMemo(() => ({ ...DEFAULT_MOVIE, ...saved }), [saved])
+  const player = useMovie(chosen, setup)
+  // The day as 2026-12-25, so files sort by date.
+  const share = useShare(player, `${shown?.label ?? 'Timelapse'} ${new Date(session.startedAt).toLocaleDateString('sv')}`)
 
   useEffect(() => {
     // Review has its own keys (arrows, tags); they rest while this is open.
     const onKey = (e: KeyboardEvent) => {
       e.stopPropagation()
-      if (e.key === 'Escape') onClose()
-      const el = e.target as HTMLElement
-      if (el instanceof HTMLInputElement || el instanceof HTMLSelectElement) return
+      if (e.key === 'Escape') return share.busy ? share.cancel() : onClose()
+      if (share.busy || e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return
       if (e.key === ' ') {
         e.preventDefault()
         player.toggle()
@@ -46,20 +64,25 @@ export function TimelapseDialog({ session, pose, onClose }: { session: SessionRe
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [onClose, player, drawings.length])
+  }, [onClose, player, share, drawings.length])
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-bg/70 p-6" role="dialog" aria-label="Timelapse" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-bg/70 p-6"
+      role="dialog"
+      aria-label="Timelapse"
+      onPointerDown={(e) => e.target === e.currentTarget && !share.busy && onClose()}
+    >
       <div className="flex max-h-full w-[min(1100px,100%)] flex-col overflow-hidden rounded-lg bg-surface shadow-[0_12px_40px_rgba(0,0,0,0.4)] ring-1 ring-line">
-        <div className="flex items-center gap-2 px-5 py-3">
+        <div className="flex shrink-0 items-center gap-2 px-5 py-3">
           <h2 className="mr-auto text-[17px] font-semibold">Timelapse</h2>
           {drawings.length > 1 && (
             <>
-              <IconButton label="Previous drawing (←)" disabled={at <= 0} className="disabled:opacity-40" onClick={() => setAt(at - 1)}>
+              <IconButton label="Previous drawing (←)" disabled={at <= 0 || share.busy} className="disabled:opacity-40" onClick={() => setAt(at - 1)}>
                 <ArrowLeft size={18} />
               </IconButton>
               <span className="tnum min-w-20 text-center text-muted">{shown?.label}</span>
-              <IconButton label="Next drawing (→)" disabled={at >= drawings.length - 1} className="disabled:opacity-40" onClick={() => setAt(at + 1)}>
+              <IconButton label="Next drawing (→)" disabled={at >= drawings.length - 1 || share.busy} className="disabled:opacity-40" onClick={() => setAt(at + 1)}>
                 <ArrowRight size={18} />
               </IconButton>
             </>
@@ -68,7 +91,9 @@ export function TimelapseDialog({ session, pose, onClose }: { session: SessionRe
             <Close size={16} />
           </IconButton>
         </div>
-        <Screen player={player} />
+        <Screen player={player} busy={share.busy} />
+        <Choices player={player} setup={setup} busy={share.busy} />
+        <ShareBar share={share} ready={!!player.plan?.shots.length} />
       </div>
     </div>
   )
@@ -77,17 +102,21 @@ export function TimelapseDialog({ session, pose, onClose }: { session: SessionRe
 interface Player {
   canvas: React.RefObject<HTMLCanvasElement | null>
   /** Null while opening. */
+  movie: Movie | null
   plan: MoviePlan | null
+  layout: LookLayout
   error: string | null
   playing: boolean
   time: number
-  size: { width: number; height: number }
   toggle(): void
+  pause(): void
   seek(seconds: number): void
 }
 
+const NOTHING: LookLayout = { width: 16, height: 9, canvas: { x: 0, y: 0, width: 16, height: 9 } }
+
 /** Opens the videos and plays them on a canvas, from the start. */
-function useMovie(videos: string[][]): Player {
+function useMovie(drawings: Drawing[], { look, corner, length, skipZoomedIn }: MovieSetup): Player {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [movie, setMovie] = useState<Movie | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -102,7 +131,7 @@ function useMovie(videos: string[][]): Player {
     setError(null)
     setTime((clock.current = 0))
     void import('../moviePlayer')
-      .then((m) => m.Movie.open(videos))
+      .then((m) => m.Movie.open(drawings))
       .then((m) => {
         if (!here) return m.close()
         opened = m
@@ -115,24 +144,32 @@ function useMovie(videos: string[][]): Player {
       here = false
       opened?.close()
     }
-  }, [videos])
+  }, [drawings])
 
-  const plan = useMemo(() => (movie ? planMovie(movie.recordings, 'auto') : null), [movie])
-  const size = useMemo(() => movie?.size ?? { width: 16, height: 9 }, [movie])
+  const plan = useMemo(
+    () => (movie ? planMovie(movie.recordings, length, { panels: look !== 'window', zoomedIn: skipZoomedIn }) : null),
+    [movie, length, look, skipZoomedIn]
+  )
+  const layout = useMemo(() => (movie ? layoutLook({ look, corner }, movie.recordings, movie.referenceSizes) : NOTHING), [movie, look, corner])
 
   // Show what the clock says; a picture that takes long is skipped, never queued.
+  const now = useRef({ movie, plan, layout })
+  now.current = { movie, plan, layout }
   const busy = useRef(false)
-  const on = useRef<unknown>(null)
+  const on = useRef<{ shot: unknown; layout: unknown }>({ shot: null, layout: null })
   const show = useCallback(async () => {
-    const context = canvas.current?.getContext('2d')
-    if (!movie || !plan?.shots.length || !context || busy.current) return
+    if (busy.current) return
     busy.current = true
     try {
       for (;;) {
-        const shot = plan.shots[shotAt(plan, clock.current)]
-        if (on.current === shot) break
-        await movie.draw(context, shot)
-        on.current = shot
+        // Read again each time round: the look may have changed meanwhile.
+        const { movie: m, plan: p, layout: l } = now.current
+        const context = canvas.current?.getContext('2d')
+        if (!m || !p?.shots.length || !context) break
+        const shot = p.shots[shotAt(p, clock.current)]
+        if (on.current.shot === shot && on.current.layout === l) break
+        await m.draw(context, shot, l)
+        on.current = { shot, layout: l }
       }
     } catch (err) {
       setPlaying(false)
@@ -140,19 +177,22 @@ function useMovie(videos: string[][]): Player {
     } finally {
       busy.current = false
     }
-  }, [movie, plan])
+  }, [])
 
+  // Another video, look or length: draw at the same place, or at the end of a shorter one.
   useEffect(() => {
-    on.current = null
+    if (!plan) return
+    setTime((clock.current = Math.min(clock.current, plan.seconds)))
+    on.current = { shot: null, layout: null }
     void show()
-  }, [show, size])
+  }, [show, plan, layout])
 
   useEffect(() => {
     if (!playing || !plan) return
     let last = performance.now()
-    let id = requestAnimationFrame(function step(now) {
-      clock.current = Math.min(plan.seconds, clock.current + (now - last) / 1000)
-      last = now
+    let id = requestAnimationFrame(function step(t) {
+      clock.current = Math.min(plan.seconds, clock.current + Math.max(0, t - last) / 1000)
+      last = t
       setTime(clock.current)
       void show()
       if (clock.current >= plan.seconds) setPlaying(false)
@@ -163,16 +203,18 @@ function useMovie(videos: string[][]): Player {
 
   return {
     canvas,
+    movie,
     plan,
+    layout,
     error,
     playing,
     time,
-    size,
     toggle: () => {
       if (!plan) return
       if (!playing && clock.current >= plan.seconds) setTime((clock.current = 0))
       setPlaying(!playing)
     },
+    pause: () => setPlaying(false),
     seek: (seconds) => {
       setPlaying(false)
       setTime((clock.current = seconds))
@@ -181,11 +223,11 @@ function useMovie(videos: string[][]): Player {
   }
 }
 
-function Screen({ player }: { player: Player }) {
-  const { plan, error, playing, time, size } = player
+function Screen({ player, busy }: { player: Player; busy: boolean }) {
+  const { plan, error, playing, time, layout } = player
   return (
     <>
-      <div className="flex h-[60vh] min-h-0 items-center justify-center bg-bg px-5 py-3">
+      <div className="flex h-[56vh] min-h-32 shrink items-center justify-center bg-bg px-5 py-3">
         {error ? (
           <p role="alert" className="text-muted">
             {error}
@@ -195,19 +237,19 @@ function Screen({ player }: { player: Player }) {
             {!plan && <p className="text-muted">Opening…</p>}
             <canvas
               ref={player.canvas}
-              width={size.width}
-              height={size.height}
+              width={layout.width}
+              height={layout.height}
               hidden={!plan}
               role="img"
-              aria-label="The drawing"
+              aria-label="The timelapse"
               className="max-h-full max-w-full cursor-pointer rounded"
-              onClick={player.toggle}
+              onClick={() => !busy && player.toggle()}
             />
           </>
         )}
       </div>
-      <div className="flex items-center gap-3 px-5 py-3">
-        <IconButton label={playing ? 'Pause (space)' : 'Play (space)'} disabled={!plan} onClick={player.toggle}>
+      <div className="flex shrink-0 items-center gap-3 px-5 py-3">
+        <IconButton label={playing ? 'Pause (space)' : 'Play (space)'} disabled={!plan || busy} onClick={player.toggle}>
           {playing ? <Pause size={18} /> : <Play size={18} />}
         </IconButton>
         <input
@@ -217,15 +259,168 @@ function Screen({ player }: { player: Player }) {
           max={plan?.seconds ?? 1}
           step={0.01}
           value={time}
-          disabled={!plan}
+          disabled={!plan || busy}
           onChange={(e) => player.seek(Number(e.target.value))}
           className="h-1 min-w-0 flex-1 accent-[var(--blue)]"
         />
-        <span className="tnum w-24 text-right text-muted" data-testid="movie-time">
+        <span className="tnum w-28 text-right text-muted" data-testid="movie-time">
           {time.toFixed(1)} / {(plan?.seconds ?? 0).toFixed(1)} s
         </span>
       </div>
     </>
+  )
+}
+
+const LOOKS: { value: Look; label: string }[] = [
+  { value: 'beside', label: 'Side by side' },
+  { value: 'corner', label: 'In a corner' },
+  { value: 'canvas', label: 'Canvas only' },
+  { value: 'window', label: 'Whole window' }
+]
+const CORNERS: { value: Corner; label: string }[] = [
+  { value: 'top-left', label: 'Top left' },
+  { value: 'top-right', label: 'Top right' },
+  { value: 'bottom-left', label: 'Bottom left' },
+  { value: 'bottom-right', label: 'Bottom right' }
+]
+const LENGTHS: { value: MovieLength; label: string }[] = [
+  { value: 'auto', label: 'Auto' },
+  ...[10, 15, 30, 60].map((n) => ({ value: n, label: `${n} seconds` })),
+  { value: 'all', label: 'Every picture' }
+]
+const select = 'h-9 rounded-md bg-bg px-2.5 text-ink outline-none ring-1 ring-line focus:ring-blue'
+
+/** The look and the length. They are remembered for the next timelapse. */
+function Choices({ player, setup, busy }: { player: Player; setup: MovieSetup; busy: boolean }) {
+  const updateSettings = useApp((s) => s.updateSettings)
+  const set = (patch: Partial<MovieSetup>) => updateSettings({ movie: { ...setup, ...patch } })
+  const { movie } = player
+  // Without a reference there is nothing to put beside the drawing.
+  const looks = movie && !movie.referenceSizes.length ? LOOKS.filter((l) => l.value === 'canvas' || l.value === 'window') : LOOKS
+  const look = looks.some((l) => l.value === setup.look) ? setup.look : 'canvas'
+  const zoomed = useMemo(() => !!movie && hasZoomedIn(movie.recordings), [movie])
+  return (
+    <fieldset disabled={busy || !movie} className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-t border-line px-5 py-3 disabled:opacity-60">
+      <Segmented<Look> label="Look" value={look} onChange={(v) => set({ look: v })} options={looks} />
+      {look === 'corner' && (
+        <select aria-label="Corner" value={setup.corner} onChange={(e) => set({ corner: e.target.value as Corner })} className={select}>
+          {CORNERS.map((c) => (
+            <option key={c.value} value={c.value}>
+              {c.label}
+            </option>
+          ))}
+        </select>
+      )}
+      <label className="flex items-center gap-2 text-muted">
+        Length
+        <select
+          value={String(setup.length)}
+          onChange={(e) => set({ length: e.target.value === 'auto' || e.target.value === 'all' ? e.target.value : Number(e.target.value) })}
+          className={select}
+        >
+          {LENGTHS.map((l) => (
+            <option key={l.value} value={String(l.value)}>
+              {l.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      {zoomed && <Toggle checked={setup.skipZoomedIn} onChange={(skipZoomedIn) => set({ skipZoomedIn })} label="Leave out zoomed-in moments" />}
+    </fieldset>
+  )
+}
+
+interface Share {
+  busy: boolean
+  /** 0–1 while the video is made. */
+  progress: number
+  /** Where it was saved last. */
+  saved: string | null
+  copy(): void
+  saveAs(): void
+  cancel(): void
+}
+
+/** Makes the video (once per look and length) and hands it on. */
+function useShare(player: Player, name: string): Share {
+  const notify = useApp((s) => s.notify)
+  const [progress, setProgress] = useState<number | null>(null)
+  const [saved, setSaved] = useState<string | null>(null)
+  const made = useRef<{ plan: MoviePlan; layout: LookLayout; path: string } | null>(null)
+  const abort = useRef<AbortController | null>(null)
+  const { movie, plan, layout } = player
+
+  useEffect(() => setSaved(null), [plan, layout])
+  // Closing the dialog stops it.
+  useEffect(() => () => abort.current?.abort(), [])
+
+  const run = async (then: (path: string) => Promise<void>) => {
+    if (!movie || !plan?.shots.length || abort.current) return
+    player.pause()
+    const stop = (abort.current = new AbortController())
+    setProgress(0)
+    try {
+      const done = made.current
+      const path = done?.plan === plan && done.layout === layout ? done.path : await movie.export(plan, layout, name, setProgress, stop.signal)
+      if (!path || stop.signal.aborted) return
+      made.current = { plan, layout, path }
+      await then(path)
+    } catch (err) {
+      if (!stop.signal.aborted) notify(`The video couldn’t be made: ${(err as Error).message}`)
+    } finally {
+      abort.current = null
+      setProgress(null)
+    }
+  }
+
+  return {
+    busy: progress !== null,
+    progress: progress ?? 0,
+    saved,
+    copy: () =>
+      void run(async (path) => {
+        await window.api.copyVideo(path)
+        notify('Video copied. Paste it into a chat or a folder.')
+      }),
+    saveAs: () =>
+      void run(async (path) => {
+        const to = await window.api.saveVideoAs(path)
+        if (!to) return
+        setSaved(to)
+        notify('Video saved.')
+      }),
+    cancel: () => abort.current?.abort()
+  }
+}
+
+function ShareBar({ share, ready }: { share: Share; ready: boolean }) {
+  return (
+    <div className="flex shrink-0 items-center justify-end gap-2 border-t border-line px-5 py-3">
+      {share.busy ? (
+        <>
+          <span className="tnum mr-auto text-muted" role="status">
+            Making the video… {Math.round(share.progress * 100)}%
+          </span>
+          <Button tone="ghost" onClick={share.cancel}>
+            Cancel
+          </Button>
+        </>
+      ) : (
+        <>
+          {share.saved && (
+            <Button tone="ghost" onClick={() => void window.api.revealLinkedFile(share.saved!)}>
+              Show in folder
+            </Button>
+          )}
+          <Button disabled={!ready} onClick={share.saveAs}>
+            Save as…
+          </Button>
+          <Button tone="primary" disabled={!ready} onClick={share.copy}>
+            <Copy size={15} /> Copy video
+          </Button>
+        </>
+      )}
+    </div>
   )
 }
 

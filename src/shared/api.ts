@@ -117,6 +117,15 @@ export interface Api {
 
   openDataFolder(): Promise<void>
   /** `timelapses` false leaves the videos out: they are most of the size. */
+  /** Make a video to share: begin it (answers with its path), write it, end it (`keep` false: it is thrown away). */
+  startVideo(name: string): Promise<string>
+  writeVideo(data: Uint8Array, position: number): Promise<void>
+  endVideo(keep: boolean): Promise<void>
+  /** Put a made video on the clipboard, as a file. */
+  copyVideo(path: string): Promise<void>
+  /** Ask where to save a made video; answers with where, or null when cancelled. */
+  saveVideoAs(path: string): Promise<string | null>
+
   exportBackup(timelapses?: boolean): Promise<string | null>
   /** Start over: what the parts hold moves into a backup, then the page reloads. */
   resetData(parts: ResetPart[]): Promise<{ backup: string }>

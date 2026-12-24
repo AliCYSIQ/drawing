@@ -60,6 +60,11 @@ const api: Api = {
   endTimelapse: () => ipcRenderer.invoke('timelapse:end'),
   closeTimelapse: () => ipcRenderer.invoke('timelapse:close'),
   readTimelapse: (video) => ipcRenderer.invoke('timelapse:read', video),
+  startVideo: (name) => ipcRenderer.invoke('video:start', name),
+  writeVideo: (data, position) => ipcRenderer.invoke('video:write', data, position),
+  endVideo: (keep) => ipcRenderer.invoke('video:end', keep),
+  copyVideo: (path) => ipcRenderer.invoke('video:copy', path),
+  saveVideoAs: (path) => ipcRenderer.invoke('video:saveAs', path),
   onTimelapseProblem: (cb) => on('timelapse:problem', cb),
 
   minimize: () => ipcRenderer.send('window:minimize'),

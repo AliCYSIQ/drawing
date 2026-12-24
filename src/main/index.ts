@@ -35,6 +35,7 @@ import { migrateDataDir } from './migrate'
 import { cleanSessionFiles, type SessionFileUse } from './sessionFiles'
 import { attachTimelapse, beginTimelapse, closeTimelapse, dropRecorder, endTimelapse, pauseTimelapse, readRecording, timelapseRunning } from './timelapse'
 import type { TimelapseOptions } from '@shared/timelapse'
+import { copyVideo, endVideo, saveVideoAs, startVideo, tidyVideos, writeVideo } from './shareVideo'
 import { attachUpdater, checkForUpdates, getUpdateStatus, installUpdate, releasesUrl } from './updater'
 import { cutAgain, wholeOf } from './wholePictures'
 import { loadWindowState, trackWindowState } from './windowState'
@@ -272,6 +273,11 @@ function registerIpc(): void {
   handle('timelapse:pause', (paused: boolean) => pauseTimelapse(paused))
   handle('timelapse:end', () => endTimelapse())
   handle('timelapse:close', () => closeTimelapse())
+  handle('video:start', (name: string) => startVideo(name))
+  handle('video:write', (data: Uint8Array, position: number) => writeVideo(data, position))
+  handle('video:end', (keep: boolean) => endVideo(keep === true))
+  handle('video:copy', (path: string) => copyVideo(path))
+  handle('video:saveAs', (path: string) => saveVideoAs(main!, path))
   handle('timelapse:read', (video: string) => (isCaptureFile(video) ? readRecording(video) : null))
 
   ipcMain.on('window:minimize', () => main?.minimize())
@@ -418,6 +424,7 @@ if (!single) {
       onProblem: (message) => main?.webContents.send('timelapse:problem', message)
     })
     watchCrashes()
+    void tidyVideos()
     createWindow()
   })
   app.on('window-all-closed', () => app.quit())

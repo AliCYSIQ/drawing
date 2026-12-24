@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canvasSize, contain, planMovie, shotAt, type Recording } from '../src/renderer/src/lib/movie'
+import { canvasSize, contain, hasZoomedIn, layoutLook, planMovie, shotAt, type Recording } from '../src/renderer/src/lib/movie'
 import type { TimelapsePicture } from '../src/shared/timelapse'
 
 const rec = (n: number, drawing = 0, extra: (i: number) => Partial<TimelapsePicture> = () => ({})): Recording => ({
@@ -54,4 +54,54 @@ it('the frame is the whole paper, not a zoomed-in part of it', () => {
   expect(canvasSize([r])).toEqual({ width: 400, height: 450 })
   expect(canvasSize([rec(2)])).toEqual({ width: 1000, height: 500 })
   expect(contain({ width: 10, height: 20 }, { x: 0, y: 0, width: 100, height: 100 })).toEqual({ x: 25, y: 0, width: 50, height: 100 })
+})
+
+describe('looks', () => {
+  const tall = { width: 300, height: 400 }
+  const wide = { width: 1600, height: 900 }
+  const paper = (width: number, height: number): Recording => ({ ...rec(2, 0, () => ({ how: 'paper', crop: { x: 0, y: 0, width: width / 4000, height: height / 4000 } })), head: { v: 1, width: 4000, height: 4000, fps: 30, every: 1, startedAt: 0 } })
+  const look = (l: 'beside' | 'corner' | 'canvas' | 'window', r: Recording, refs = [tall], corner: 'top-left' | 'bottom-right' = 'bottom-right') => layoutLook({ look: l, corner }, [r], refs)
+  const inside = (l: ReturnType<typeof look>) => {
+    for (const a of [l.canvas, ...(l.reference ? [l.reference] : [])]) {
+      expect(a.x).toBeGreaterThanOrEqual(0)
+      expect(a.y).toBeGreaterThanOrEqual(0)
+      expect(a.x + a.width).toBeLessThanOrEqual(l.width + 1.5)
+      expect(a.y + a.height).toBeLessThanOrEqual(l.height + 1.5)
+    }
+    expect(l.width % 2 + l.height % 2).toBe(0)
+    expect(Math.max(l.width, l.height)).toBeLessThanOrEqual(1920)
+  }
+  it('everything fits, in even sizes, whatever the shapes', () => {
+    for (const l of ['beside', 'corner', 'canvas', 'window'] as const)
+      for (const r of [paper(600, 800), paper(3000, 1500), paper(500, 3000)]) for (const refs of [[], [tall], [wide], [tall, wide]]) inside(look(l, r, refs))
+  })
+  it('side by side never overlaps, and two wide ones go above each other', () => {
+    const a = look('beside', paper(600, 800))
+    expect(a.reference!.x + a.reference!.width).toBeLessThan(a.canvas.x)
+    const b = look('beside', paper(1600, 900), [wide])
+    expect(b.reference!.y + b.reference!.height).toBeLessThan(b.canvas.y)
+    expect(b.width / b.height).toBeLessThan(1.3)
+  })
+  it('in a corner: the video keeps the shape of the canvas', () => {
+    const a = look('corner', paper(1200, 900))
+    expect(a.width / a.height).toBeCloseTo(4 / 3, 1)
+    expect(a.reference!.x).toBeGreaterThan(a.width / 2)
+    expect(look('corner', paper(1200, 900), [tall], 'top-left').reference!.x).toBeLessThan(a.width / 4)
+  })
+  it('no reference: only the canvas', () => {
+    const a = look('beside', paper(600, 800), [])
+    expect(a.reference).toBeUndefined()
+    expect(a.canvas).toMatchObject({ x: 0, y: 0 })
+  })
+})
+
+describe('zoomed in', () => {
+  const r = rec(6, 0, (i) => (i === 2 ? { how: 'paper', off: true } : i === 3 ? { how: 'area' } : { how: 'paper' }))
+  it('can be left out', () => {
+    expect(hasZoomedIn([r])).toBe(true)
+    expect(planMovie([r], 'all', { zoomedIn: true }).shots.map((s) => s.picture)).toEqual([0, 1, 4, 5])
+  })
+  it('a canvas that is always turned isn’t zoomed in', () => {
+    expect(hasZoomedIn([rec(4, 0, () => ({ how: 'area' }))])).toBe(false)
+  })
 })
