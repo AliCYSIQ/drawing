@@ -5,9 +5,11 @@ import { Trash } from '../components/Icons'
 import { Backups, StartOver } from '../components/StartOver'
 import { UpdatesField } from '../components/UpdatesField'
 import { Button, Field, IconButton, PageHeader, Segmented, Toggle } from '../components/ui'
+import { sessionHas } from '../lib/history'
 import { findSkill, normalizeSkillName } from '../lib/skills'
 import { mistakeList, normalizeTag, renameTag, tagUse } from '../lib/mistakes'
 import { CaptureSetup } from '../components/Capture'
+import { TimelapseSetup } from '../components/Timelapse'
 import { useApp } from '../store'
 
 const HOTKEY_LABELS: Record<HotkeyAction, { name: string; when: string }> = {
@@ -42,6 +44,8 @@ export function Settings() {
   const status = useApp((s) => s.hotkeyStatus)
   const notify = useApp((s) => s.notify)
   const [recording, setRecording] = useState<HotkeyAction | null>(null)
+  const [withVideos, setWithVideos] = useState(true)
+  const hasVideos = useApp((s) => s.sessions.some((x) => sessionHas(x).timelapse))
 
   const setTheme = (theme: SettingsT['theme']) => updateSettings({ theme })
 
@@ -142,6 +146,10 @@ export function Settings() {
           )}
         </Field>
 
+        <Field label="Timelapse" hint="Records the window chosen under Canvas capture. Watch the videos in Review and History.">
+          <TimelapseSetup />
+        </Field>
+
         <Field label="Hotkeys" hint="These work even while Clip Studio is in front. Click one, then press the new keys (with Ctrl, Alt or Shift).">
           <div className="grid gap-3">
             {(Object.keys(HOTKEY_LABELS) as HotkeyAction[]).map((action) => (
@@ -197,13 +205,18 @@ export function Settings() {
             <Button onClick={() => window.api.openDataFolder()}>Open data folder</Button>
             <Button
               onClick={async () => {
-                const path = await window.api.exportBackup()
+                const path = await window.api.exportBackup(withVideos)
                 if (path) notify('Backup saved.')
               }}
             >
               Save a backup (.zip)
             </Button>
           </div>
+          {hasVideos && (
+            <div className="mt-3">
+              <Toggle checked={withVideos} onChange={setWithVideos} label="Include timelapses in the backup" hint="They can make it much bigger." />
+            </div>
+          )}
         </Field>
 
         <Field label="Backups" hint="Restoring puts a backup's data back; what it replaces is kept in a new backup, so a restore can be undone too.">

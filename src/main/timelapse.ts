@@ -3,10 +3,10 @@
 // what it sends to the session's folder. See src/shared/timelapse.ts.
 
 import { BrowserWindow, ipcMain, screen } from 'electron'
-import { appendFile, mkdir, open, readdir, rm, rmdir, type FileHandle } from 'node:fs/promises'
+import { appendFile, mkdir, open, readdir, readFile, rm, stat, rmdir, type FileHandle } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type { CaptureTarget, CaptureWindow } from '@shared/capture'
-import { picturesFile, type RecorderCommand, type TimelapseOptions, type TimelapseResult } from '@shared/timelapse'
+import { picturesFile, readTimelapse, type RecorderCommand, type TimelapseHead, type TimelapseOptions, type TimelapsePicture, type TimelapseResult } from '@shared/timelapse'
 import { canvasInfo } from './canvasArea'
 import { findSource, sessionDir } from './capture'
 import { log } from './log'
@@ -202,6 +202,18 @@ export function closeTimelapse(): Promise<void> {
 /** Close the hidden page now, whatever it is doing (it must never keep the app open). */
 export function dropRecorder(): void {
   if (page && !page.isDestroyed()) page.destroy()
+}
+
+/** What was written down about a video; null when either file is gone or empty. */
+export async function readRecording(video: string): Promise<{ head: TimelapseHead; pictures: TimelapsePicture[] } | null> {
+  // Opened right after the session: let the recorder finish the file first.
+  await queue
+  try {
+    if (!(await stat(video)).size) return null
+    return readTimelapse(await readFile(picturesFile(video), 'utf8'))
+  } catch {
+    return null
+  }
 }
 
 export const timelapseRunning = (): boolean => !!job || !!page

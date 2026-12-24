@@ -2,9 +2,16 @@
 
 Why the app works the way it does. Newest first.
 
-## 2026-12-25: timelapse, step 1 (the recorder)
+## 2026-12-25: timelapse, step 2 (settings and playing)
 
-Off, with no switch yet: `settings.timelapse` turns it on, and the settings page, playing, the looks and sharing are the next steps.
+- **Settings → Timelapse:** on or off (off by default), a picture every 0.5 to 10 seconds or Auto, and 720p, 1080p or the window's own size. It records the window chosen under Canvas capture, so there is one window to choose, not two.
+- **The player draws the pictures itself** (WebCodecs through mediabunny, onto a canvas) instead of using a video element. It cuts to the canvas as it goes, and the exported video will be drawn by the same code, so what you see is what you share.
+- **The frame is the biggest the whole paper was.** Zooming in or moving panels doesn't change the size of the picture.
+- **Length:** short poses are slowed down to a few seconds, long ones fit in about a minute, and the finished drawing stays 1.5 s longer.
+- **Opened in Review (per pose) and History** (a play button, and a “Timelapse” filter). Reading waits for the recorder, so a video opened right after the session is whole.
+- **Backups can leave the videos out**; the rest of the session is still in the backup.
+
+## 2026-12-25: timelapse, step 1 (the recorder)
 
 - **The window is recorded once, and the look is chosen afterwards.** The video holds the chosen window with nothing cut or added. Where the canvas was in every picture is written next to it, and the reference is known from the pose. So canvas only, reference beside it or in a corner can all be made from one recording, and a wrong cut can be fixed.
 - **Files:** `captures/<session>/timelapse-001.mp4`, and `.jsonl` with a line per picture (drawing time, canvas, off screen, only a panel changed, mouse). One video per pose, or more when you go back to a pose. They go with the session. Only optional fields were added, so no migration.

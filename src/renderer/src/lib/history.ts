@@ -2,10 +2,11 @@
 // page. Pure, so it can be tested.
 
 import type { Challenge, Folder, SessionRecord, Skill } from '@shared/types'
+import { drawingVideos } from './movie'
 import { knownSkill } from './skills'
 
 export type SessionKind = 'classic' | 'class' | 'relaxed' | 'memory' | 'free' | 'challenge' | 'redo' | 'revisit'
-export type HasFilter = 'notes' | 'drawings' | 'marks' | 'flagged' | 'links'
+export type HasFilter = 'notes' | 'drawings' | 'marks' | 'flagged' | 'links' | 'timelapse'
 export type DateRange = 'all' | '7d' | '30d' | 'year'
 
 export interface HistoryFilter {
@@ -43,7 +44,8 @@ export function sessionHas(s: SessionRecord): Record<HasFilter, boolean> {
     drawings: s.pagePhotos.length > 0 || !!s.drawings?.length || s.poses.some((p) => !!p.capturePath || !!p.photos?.length),
     marks: s.poses.some((p) => !!p.markupPath || Object.values(p.marks ?? {}).some((list) => list.length > 0)),
     flagged: s.poses.some((p) => p.redo),
-    links: !!s.links?.length
+    links: !!s.links?.length,
+    timelapse: drawingVideos(s).length > 0
   }
 }
 

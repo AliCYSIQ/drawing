@@ -12,7 +12,7 @@ import type {
   UpdateStatus
 } from './types'
 import type { BackupInfo, ResetPart } from './reset'
-import type { TimelapseOptions, TimelapseResult } from './timelapse'
+import type { TimelapseHead, TimelapseOptions, TimelapsePicture, TimelapseResult } from './timelapse'
 import type { CaptureResult, CaptureTarget, Crop, FoundCanvas, WholePicture, WindowChoice } from './capture'
 
 /** What the preload script exposes as `window.api`. */
@@ -103,6 +103,8 @@ export interface Api {
   closeTimelapse(): Promise<void>
   /** Why a recording has no pictures right now (the window is closed, …). */
   onTimelapseProblem(cb: (message: string) => void): () => void
+  /** What was written down about a recorded video; null when it isn't there any more. */
+  readTimelapse(video: string): Promise<{ head: TimelapseHead; pictures: TimelapsePicture[] } | null>
 
   minimize(): void
   toggleMaximize(): void
@@ -114,7 +116,8 @@ export interface Api {
   regionDone(rect: { x: number; y: number; width: number; height: number } | null): void
 
   openDataFolder(): Promise<void>
-  exportBackup(): Promise<string | null>
+  /** `timelapses` false leaves the videos out: they are most of the size. */
+  exportBackup(timelapses?: boolean): Promise<string | null>
   /** Start over: what the parts hold moves into a backup, then the page reloads. */
   resetData(parts: ResetPart[]): Promise<{ backup: string }>
   listBackups(): Promise<BackupInfo[]>
@@ -168,6 +171,11 @@ export interface ProcessMetric {
 export function imageUrl(path: string, fallback?: string): string {
   const extra = fallback ? `&fallback=${encodeURIComponent(fallback)}` : ''
   return `ref://image/?path=${encodeURIComponent(path)}${extra}`
+}
+
+/** A timelapse video of a session, to fetch whole. */
+export function videoUrl(path: string): string {
+  return `ref://video/?path=${encodeURIComponent(path)}`
 }
 
 export function thumbUrl(path: string, size = 320, fallback?: string): string {

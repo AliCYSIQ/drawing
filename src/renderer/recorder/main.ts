@@ -161,7 +161,7 @@ async function startVideo(r: Recording, width: number, height: number): Promise<
   })
   output.addVideoTrack(source, { frameRate: TIMELAPSE_FPS })
   await output.start()
-  await bridge.writeLine({ v: 1, ...size, fps: TIMELAPSE_FPS, every: r.options.every, startedAt: Date.now() })
+  await bridge.writeLine({ v: 1, ...size, fps: TIMELAPSE_FPS, every: r.options.every, scale: size.width / width, startedAt: Date.now() })
   return { ...size, output, source, canvas: new OffscreenCanvas(size.width, size.height) }
 }
 

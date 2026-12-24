@@ -59,6 +59,7 @@ const api: Api = {
   pauseTimelapse: (paused) => ipcRenderer.invoke('timelapse:pause', paused),
   endTimelapse: () => ipcRenderer.invoke('timelapse:end'),
   closeTimelapse: () => ipcRenderer.invoke('timelapse:close'),
+  readTimelapse: (video) => ipcRenderer.invoke('timelapse:read', video),
   onTimelapseProblem: (cb) => on('timelapse:problem', cb),
 
   minimize: () => ipcRenderer.send('window:minimize'),
@@ -69,7 +70,7 @@ const api: Api = {
   regionDone: (rect) => ipcRenderer.send('region:done', rect),
 
   openDataFolder: () => ipcRenderer.invoke('data:open'),
-  exportBackup: () => ipcRenderer.invoke('data:export'),
+  exportBackup: (timelapses) => ipcRenderer.invoke('data:export', timelapses),
   resetData: (parts) => ipcRenderer.invoke('data:reset', parts),
   listBackups: () => ipcRenderer.invoke('data:backups'),
   restoreBackup: (name) => ipcRenderer.invoke('data:restore', name),
