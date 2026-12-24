@@ -11,6 +11,7 @@
 export const SCHEMA_VERSION = 5
 
 import type { CaptureWindow } from './capture'
+import type { TimelapseSettings } from './timelapse'
 
 /** Offered when typing a tag. Only suggestions: any tag can be added. */
 export const SUGGESTED_TAGS = ['figures', 'faces', 'hands', 'feet', 'animals', 'creatures', 'clothing', 'props', 'environments']
@@ -256,6 +257,8 @@ export interface PoseResult {
   spentMs: number
   skipped: boolean
   capturePath?: string
+  /** Timelapse videos of this drawing, in order (more than one when you went back to the pose). See timelapse.ts. */
+  timelapse?: string[]
   /** Photos of this one drawing (paper), attached during review. */
   photos?: string[]
   /**
@@ -300,6 +303,8 @@ export interface SessionRecord {
   note?: string
   /** Free drawing: pictures of the whole drawing (the canvas capture at the end). */
   drawings?: string[]
+  /** Free drawing: timelapse videos of the session, in order (a restart begins a new one). */
+  timelapse?: string[]
   challenge?: { challengeId: string; level: number }
   redoOf?: string
   /**
@@ -424,6 +429,8 @@ export interface Settings {
   captureRegion?: Region
   /** The window canvas captures take, and which part of it. */
   captureWindow?: CaptureWindow
+  /** Record a timelapse of the chosen window while drawing; none = off. */
+  timelapse?: TimelapseSettings
   float: FloatState
   lastPlan?: SessionPlan
   /** Library order: folders first, then by this. */
@@ -466,6 +473,8 @@ export interface FreeRun {
   lastSeen: number
   skillId?: string
   capture: boolean
+  /** Timelapse videos recorded so far. */
+  timelapse?: string[]
   /** Files linked when starting, kept with the session. */
   links?: LinkedFile[]
 }

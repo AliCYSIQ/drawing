@@ -12,6 +12,7 @@ import type {
   UpdateStatus
 } from './types'
 import type { BackupInfo, ResetPart } from './reset'
+import type { TimelapseOptions, TimelapseResult } from './timelapse'
 import type { CaptureResult, CaptureTarget, Crop, FoundCanvas, WholePicture, WindowChoice } from './capture'
 
 /** What the preload script exposes as `window.api`. */
@@ -92,6 +93,16 @@ export interface Api {
   /** Cut a capture again from its whole window; returns the new file (the old one stays until it is deleted). */
   cutAgain(path: string, crop: Crop): Promise<string | null>
   setCaptureProtection(on: boolean): Promise<void>
+
+  /** Record the chosen window into the session's folder, until endTimelapse. Answers with the video's path at once. */
+  beginTimelapse(target: CaptureTarget, sessionId: string, options: TimelapseOptions): Promise<{ path?: string; error?: string }>
+  pauseTimelapse(paused: boolean): Promise<void>
+  /** `pictures: 0`: nothing was recorded, and there is no file. */
+  endTimelapse(): Promise<TimelapseResult>
+  /** The session is over: the recorder closes. */
+  closeTimelapse(): Promise<void>
+  /** Why a recording has no pictures right now (the window is closed, …). */
+  onTimelapseProblem(cb: (message: string) => void): () => void
 
   minimize(): void
   toggleMaximize(): void

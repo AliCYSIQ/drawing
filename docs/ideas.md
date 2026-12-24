@@ -44,5 +44,5 @@ Things worth doing someday, kept here so they don't get lost. None of them are b
 ## Bigger ideas
 - AI help built on your review notes: summarizing recurring mistakes, suggesting what to practice. Only as help; never a score for your drawings.
 - Sharing and importing challenges with other people.
-- A small drawing canvas, a drawing recorder or a journal inside the app. Not planned: you draw on paper or in Clip Studio, and Free drawing tracks the time.
+- A small drawing canvas or a journal inside the app. Not planned: you draw on paper or in Clip Studio, and Free drawing tracks the time. (A drawing recorder was on this line too; it is being built as Timelapse, see decisions.md.)
 - A tray icon.

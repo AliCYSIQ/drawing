@@ -55,6 +55,8 @@ export interface Run {
   results: PoseResult[]
   startedAt: number
   captures: (string | undefined)[]
+  /** Timelapse videos, by the pose's (memory mode: the result's) place in the session. */
+  timelapses: Record<string, string[]>
   challenge?: { challengeId: string; level: number }
   redoOf?: string
   /** Going on with the poses a stopped session left. */
@@ -150,6 +152,10 @@ interface State {
   resumeSession(id: string): boolean
   setEngine(engine: EngineState): void
   setCapture(index: number, path: string): void
+  /** A timelapse began recording into this file. */
+  addTimelapse(sessionId: string, slot: string, path: string): void
+  /** It ended without a single picture, so there is no file. */
+  dropTimelapse(path: string): void
   setMemory(memory: MemoryState): void
   /** Returns the new result's index. */
   addResult(result: PoseResult): number
@@ -468,6 +474,7 @@ export const useApp = create<State>((set, get) => ({
         results: [],
         startedAt: now,
         captures: slots.map(() => undefined),
+        timelapses: {},
         challenge,
         redoOf,
         resumeOf,
@@ -516,6 +523,38 @@ export const useApp = create<State>((set, get) => ({
     set({ run: { ...run, captures } })
   },
 
+  addTimelapse(sessionId, slot, path) {
+    const { run, free, settings } = get()
+    if (run?.id === sessionId) {
+      set({ run: { ...run, timelapses: { ...run.timelapses, [slot]: [...(run.timelapses[slot] ?? []), path] } } })
+    } else if (free?.id === sessionId) {
+      const next = { ...free, timelapse: [...(free.timelapse ?? []), path] }
+      set({ free: next, settings: { ...settings, freeRun: next } })
+    }
+  },
+
+  dropTimelapse(path) {
+    const { run, free, settings, sessions } = get()
+    const without = <T extends { timelapse?: string[] }>(x: T): T => {
+      if (!x.timelapse?.includes(path)) return x
+      const left = x.timelapse.filter((p) => p !== path)
+      const { timelapse, ...rest } = x
+      void timelapse
+      return (left.length ? { ...rest, timelapse: left } : rest) as T
+    }
+    if (run) {
+      const slot = Object.keys(run.timelapses).find((k) => run.timelapses[k].includes(path))
+      if (slot) return set({ run: { ...run, timelapses: { ...run.timelapses, [slot]: run.timelapses[slot].filter((p) => p !== path) } } })
+    }
+    if (free?.timelapse?.includes(path)) {
+      const next = without(free)
+      return set({ free: next, settings: { ...settings, freeRun: next } })
+    }
+    // The session was saved while its last recording was still ending.
+    if (!sessions.some((s) => s.timelapse?.includes(path) || s.poses.some((p) => p.timelapse?.includes(path)))) return
+    set({ sessions: sessions.map((s) => without(s.poses.some((p) => p.timelapse?.includes(path)) ? { ...s, poses: s.poses.map(without) } : s)) })
+  },
+
   setMemory(memory) {
     const run = get().run
     if (run) set({ run: { ...run, memory } })
@@ -556,7 +595,7 @@ export const useApp = create<State>((set, get) => ({
       mistakes: [],
       redo: false
     }))
-    const poses = run.memory ? run.results : timed
+    const poses = (run.memory ? run.results : timed).map((p, i) => (run.timelapses[i]?.length ? { ...p, timelapse: run.timelapses[i] } : p))
     const remaining = finished
       ? []
       : run.memory

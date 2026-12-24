@@ -2,6 +2,21 @@
 
 Why the app works the way it does. Newest first.
 
+## 2026-12-25: timelapse, step 1 (the recorder)
+
+Off, with no switch yet: `settings.timelapse` turns it on, and the settings page, playing, the looks and sharing are the next steps.
+
+- **The window is recorded once, and the look is chosen afterwards.** The video holds the chosen window with nothing cut or added. Where the canvas was in every picture is written next to it, and the reference is known from the pose. So canvas only, reference beside it or in a corner can all be made from one recording, and a wrong cut can be fixed.
+- **Files:** `captures/<session>/timelapse-001.mp4`, and `.jsonl` with a line per picture (drawing time, canvas, off screen, only a panel changed, mouse). One video per pose, or more when you go back to a pose. They go with the session. Only optional fields were added, so no migration.
+- **One slow stream, not a screenshot each time.** The capture at the end of a pose pictures every open window at full size: about 1 s and a whole processor core each time (measured, 2560 × 1440). A picture from a stream of the one window takes about 40 ms. A hidden page (its own process) does the work and closes with the session.
+- **It doesn't slow down drawing, as far as could be measured:** a full-screen test window painting nonstop kept every frame while pictures were taken every 0.5 s; the app used about a quarter of one core. Real strokes in Clip Studio weren't part of the test.
+- **The processor makes the video, not the graphics card,** which is the drawing app's.
+- **A crash loses about 15 s at most:** the file is written in parts that each play on their own (tested by killing the app).
+- **Pictures where nothing changed are left out;** their times are kept, so real time can still be worked out.
+- **The mouse pointer is in the video.** Windows adds it to other programs' windows, and Electron ignores the request to leave it out. Its place is written down so it can be painted out when a look is made. An app's *own* window is captured without it, so tests must record another program's window.
+- **mediabunny** writes the MP4 (MPL-2.0, only in the hidden page). The browser's own recorder can only record in real time.
+- **Limits:** a chosen window only, not the older fixed screen area; what is off screen isn't recorded; the first pose's first picture comes about a second in.
+
 ## 2026-12-25: picking single images
 
 - **Practice and Challenges pick single images too**, not only whole folders. They are saved as `imageIds` (asset ids, so moving a picture keeps it picked) next to `folderIds`; plans without them work as before, so no migration.

@@ -180,7 +180,9 @@ export function replaceCapture(session: SessionRecord, from: string, to: string,
  */
 export function allSessionFiles(session: SessionRecord): string[] {
   const out = filesInUse(session)
+  for (const t of session.timelapse ?? []) out.add(t)
   for (const p of session.poses) {
+    for (const t of p.timelapse ?? []) out.add(t)
     if (p.keptPath) out.add(p.keptPath)
     if (p.markupPath) out.add(p.markupPath)
   }

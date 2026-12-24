@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { RegionPicker } from './pages/RegionPicker'
+import { followSessions } from './timelapse'
 import './index.css'
 
 const picker = location.hash === '#region-picker'
@@ -12,5 +13,7 @@ window.addEventListener('unhandledrejection', (e) => {
   const r = e.reason
   window.api?.log('error', r instanceof Error ? (r.stack ?? r.message) : String(r))
 })
+
+if (!picker) followSessions()
 
 createRoot(document.getElementById('root')!).render(<StrictMode>{picker ? <RegionPicker /> : <App />}</StrictMode>)
