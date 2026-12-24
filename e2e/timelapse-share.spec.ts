@@ -78,6 +78,10 @@ test.afterAll(async () => {
 
 const dialog = () => page.getByRole('dialog', { name: 'Timelapse' })
 const look = (name: string) => dialog().getByRole('radio', { name }).click()
+const one = async () => {
+  await dialog().getByRole('radio', { name: 'One drawing' }).click()
+  await expect(dialog().getByRole('button', { name: 'Copy video' })).toBeEnabled()
+}
 /** Save as…, with the answer to the save dialog given. */
 async function save(name: string): Promise<string> {
   const path = join(dataDir, `${name}.mp4`)
@@ -93,6 +97,11 @@ async function save(name: string): Promise<string> {
 const seconds = async () => parseFloat((await dialog().getByTestId('movie-time').textContent())!.split('/')[1])
 
 test('every look: the reference and the drawing are where they belong, and the file is what was shown', async () => {
+  // Opened from History, it is the whole session; here the first drawing of it.
+  await expect(dialog().getByRole('radio', { name: 'Whole session' })).toHaveAttribute('aria-checked', 'true')
+  await dialog().getByRole('slider').fill('0')
+  await one()
+  await expect(dialog().getByText('Pose 1', { exact: true })).toBeVisible()
   // Red at the drawing's left edge, green at its right; blue is the reference.
   const beside = await save('beside')
   const frames = Math.round((await seconds()) * 30)
@@ -126,6 +135,9 @@ test('the mouse pointer is painted out', async () => {
 
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Watch the timelapse' }).click()
+  await expect(dialog().getByRole('button', { name: 'Copy video' })).toBeEnabled()
+  await dialog().getByRole('slider').fill('0')
+  await one()
   await look('Canvas only')
   await dialog().getByLabel('Length').selectOption('all')
   const out = await save('pointer')
@@ -144,6 +156,28 @@ test('drawn from memory: the reference comes only with the finished drawing', as
   const v = await save('memory')
   expect((await lookAt(app, v, [[0.2, 0.5], [0.41, 0.5]], 0)).colours).toEqual(['dark', 'red'])
   expect((await lookAt(app, v, [[0.2, 0.5], [0.41, 0.5]])).colours).toEqual(['blue', 'red'])
+})
+
+test('the whole session: one drawing after another, each with its reference', async () => {
+  await look('Whole session')
+  await expect(dialog().getByRole('button', { name: 'Copy video' })).toBeEnabled()
+  const v = await save('session')
+  const total = await seconds()
+  const { frames } = await lookAt(app, v, [])
+  expect(Math.abs(frames - Math.round(total * 30))).toBeLessThanOrEqual(1)
+  // The first drawing's reference shows all along; the second is from memory, so it comes at its end.
+  const blue = async (frame: number) => (await lookAt(app, v, [[0.2, 0.5], [0.41, 0.5]], frame)).colours
+  expect(await blue(0)).toEqual(['blue', 'red'])
+  expect(await blue(frames - 1)).toEqual(['blue', 'red'])
+  const seen: string[] = []
+  for (let f = 0; f < frames; f += 6) seen.push((await blue(f))[0])
+  const change = seen.filter((c, i) => c !== seen[i - 1])
+  expect(change).toEqual(['blue', 'dark', 'blue'])
+  // The name of the drawing on screen follows, and choosing one drawing takes that one.
+  await dialog().getByRole('slider').fill(String(total))
+  await expect(dialog().getByText('Pose 2, try 1')).toBeVisible()
+  await one()
+  await expect(dialog().getByText('Pose 2, try 1')).toBeVisible()
 })
 
 test('copying puts a file with a good name on the clipboard; cancelling leaves nothing', async () => {

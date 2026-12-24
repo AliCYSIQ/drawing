@@ -31,11 +31,13 @@ export interface MoviePlan {
   seconds: number
 }
 
-/** 'auto': a few seconds for a short pose, a minute at most. 'all': every picture, 30 a second. Or seconds. */
+/** 'auto': a few seconds for a short pose, about a minute at most (a session: plus a moment on every finished drawing). 'all': every picture, 30 a second. Or seconds. */
 export type MovieLength = 'auto' | 'all' | number
 
 export const MOVIE_FPS = 30
+/** How long a finished drawing stays: longer for a single one than for each of a session. */
 const HOLD = 1.5
+const HOLD_EACH = 0.8
 
 /** Zoomed in: part of the paper was off screen, or no edge of it was seen while other pictures have the whole of it. */
 function zoomedIn(r: Recording): (p: TimelapsePicture) => boolean {
@@ -70,10 +72,11 @@ export function planMovie(recordings: Recording[], length: MovieLength, skip: Sk
   const total = lists.reduce((a, l) => a + l.length, 0)
   if (!total) return { shots: [], seconds: 0 }
   const drawings = new Set(recordings.filter((_, i) => lists[i].length).map((r) => r.drawing)).size
-  const hold = typeof length === 'number' ? Math.min(HOLD, (length * 0.3) / drawings) : HOLD
+  const longest = drawings > 1 ? HOLD_EACH : HOLD
+  const hold = typeof length === 'number' ? Math.min(longest, (length * 0.3) / drawings) : longest
   const natural = total / MOVIE_FPS
   const moving =
-    length === 'all' ? natural : length === 'auto' ? Math.min(60, Math.max(natural, Math.min(6, total / 8))) : Math.max(1 / MOVIE_FPS, length - hold * drawings)
+    length === 'all' ? natural : length === 'auto' ? Math.min(60, Math.max(natural, Math.min(drawings > 1 ? drawings * 2.5 : 6, total / 8))) : Math.max(1 / MOVIE_FPS, length - hold * drawings)
   // Never more than 30 pictures a second: too many for the time means some are left out, evenly.
   const room = Math.max(1, Math.floor(moving * MOVIE_FPS + 1e-6))
   const chosen = total <= room ? lists : lists.map((l) => (l.length ? spread(l, Math.max(1, Math.round((room * l.length) / total))) : l))

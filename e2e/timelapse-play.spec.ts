@@ -155,6 +155,11 @@ test('History: the filter and the play button; a video that is gone says so', as
   await page.getByRole('button', { name: 'History' }).click()
   await page.getByRole('button', { name: 'Timelapse', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Watch the timelapse' })).toHaveCount(3)
+  // A session of two poses plays from the first to the last.
+  await page.getByRole('button', { name: 'Watch the timelapse' }).last().click()
+  await expect(dialog().getByText('Pose 1', { exact: true })).toBeVisible()
+  await expect(dialog().getByText('Pose 2', { exact: true })).toBeVisible({ timeout: 15_000 })
+  await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Watch the timelapse' }).first().click()
   await expect.poll(time).toBeGreaterThan(0)
   await page.keyboard.press('Escape')

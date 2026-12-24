@@ -34,6 +34,14 @@ describe('planMovie', () => {
     expect(ends.map((s) => [s.recording, s.picture])).toEqual([[1, 3999], [2, 2999]])
     expect(p.shots.at(-1)).toBe(ends[1])
   })
+  it('a session: every drawing stays a moment, and a small one isn’t lost', () => {
+    const session = [rec(3, 0), ...Array.from({ length: 19 }, (_, i) => rec(200, i + 1))]
+    const p = planMovie(session, 'auto')
+    expect(p.seconds).toBeCloseTo(60 + 20 * 0.8)
+    expect(new Set(p.shots.map((s) => s.recording)).size).toBe(20)
+    expect(planMovie(session, 15).seconds).toBeCloseTo(15)
+    expect(planMovie([rec(8, 0), rec(8, 1)], 'auto').seconds).toBeCloseTo(2 + 1.6)
+  })
   it('leaves out pictures where only a panel moved', () => {
     expect(planMovie([rec(10, 0, (i) => (i % 2 ? { still: true } : {}))], 'all').shots.map((s) => s.picture)).toEqual([0, 2, 4, 6, 8])
     expect(planMovie([rec(1, 0, () => ({ still: true }))], 'all').shots.length).toBe(1)

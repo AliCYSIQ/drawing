@@ -2,6 +2,13 @@
 
 Why the app works the way it does. Newest first.
 
+## 2026-12-25: timelapse, step 4 (the whole session)
+
+- **All drawings of a session in one video,** each with its own reference. Opened from History it is the default; from a pose in Review it is that pose. “One drawing” takes the one on screen.
+- **Every drawing gets its share of the time** by how many pictures it has, and stays 0.8 s when finished, so a short pose isn't lost next to a long one. Auto is about a minute plus those moments.
+- **One place fits every reference,** so the picture doesn't jump when wide and tall ones follow each other.
+- **Measured:** a made-up session of 20 poses at 2560 × 1440 opened in under 2 s; its 76 s video took about 9 s to make.
+
 ## 2026-12-25: timelapse, step 3 (looks and sharing)
 
 - **Four looks, chosen while watching:** side by side (the default; two wide pictures go above each other), the reference in a corner, canvas only, and the whole window with the reference beside it. Changing the look or length never needs a new recording. The last choice is remembered.
