@@ -2,6 +2,17 @@
 
 Why the app works the way it does. Newest first.
 
+## 2026-12-25: timelapse, step 3 (looks and sharing)
+
+- **Four looks, chosen while watching:** side by side (the default; two wide pictures go above each other), the reference in a corner, canvas only, and the whole window with the reference beside it. Changing the look or length never needs a new recording. The last choice is remembered.
+- **The reference is the picture itself,** from the library or its kept copy, not a recording of the app's window. It stays sharp and can't be covered. Its file is read through `ref://` with permission for the app's own page only.
+- **Memory mode** shows the reference only with the finished drawing.
+- **The mouse pointer is painted out** with what the picture before showed in that place, so the newest bit of a stroke can come a moment later. The finished drawing is never touched: a pointer on it is better than a missing last stroke.
+- **Leave out zoomed-in moments** is offered only when there are any.
+- **Length:** too many pictures for the time are left out evenly; too few are shown longer.
+- **The file:** H.264 in an MP4, 30 pictures a second, at most 1920 px, made by the same code that draws the player. It is made once per look and length, then copied or saved.
+- **Copying puts a file on the clipboard,** as copying it in a folder does, so it pastes into chats and folders. Electron can't, so Windows' PowerShell does it. The made videos lie in the temp folder and go after a day.
+
 ## 2026-12-25: timelapse, step 2 (settings and playing)
 
 - **Settings → Timelapse:** on or off (off by default), a picture every 0.5 to 10 seconds or Auto, and 720p, 1080p or the window's own size. It records the window chosen under Canvas capture, so there is one window to choose, not two.

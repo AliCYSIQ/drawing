@@ -84,7 +84,7 @@ test('turning it on in Settings: says when a window is missing, keeps the choice
   await page.getByLabel('Picture every').selectOption('0.5')
   await page.getByRole('radiogroup', { name: 'Resolution' }).getByRole('radio', { name: '1080p' }).click()
   expect((await settings()).timelapse).toEqual({ on: true, every: 0.5, size: '1080p' })
-  await change({ captureWindow: { title: TITLE, follow: true } })
+  await change({ uiScale: 1, captureWindow: { title: TITLE, follow: true }, movie: { look: 'canvas', corner: 'top-right', length: 'auto', skipZoomedIn: false } })
   await page.getByRole('button', { name: 'Settings' }).click()
   await expect(page.getByRole('switch', { name: /Record a timelapse/ })).toHaveAttribute('aria-checked', 'true')
   await expect(page.getByText(/Nothing is recorded yet/)).toBeHidden()

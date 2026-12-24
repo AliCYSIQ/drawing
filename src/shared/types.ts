@@ -431,6 +431,8 @@ export interface Settings {
   captureWindow?: CaptureWindow
   /** Record a timelapse of the chosen window while drawing; none = off. */
   timelapse?: TimelapseSettings
+  /** How timelapses are watched and shared: the last choices. */
+  movie?: { look: 'beside' | 'corner' | 'canvas' | 'window'; corner: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'; length: 'auto' | 'all' | number; skipZoomedIn: boolean }
   float: FloatState
   lastPlan?: SessionPlan
   /** Library order: folders first, then by this. */
