@@ -42,13 +42,15 @@ export function TimelapseButton({ session, pose, className }: { session: Session
 export function TimelapseDialog({ session, pose, onClose }: { session: SessionRecord; pose?: number; onClose: () => void }) {
   const drawings = useMemo(() => drawingVideos(session), [session])
   const [at, setAt] = useState(() => Math.max(0, drawings.findIndex((d) => d.pose === pose)))
+  // From History you want the session, from a pose in Review that pose.
+  const [whole, setWhole] = useState(pose === undefined && drawings.length > 1)
   const shown = drawings[Math.min(at, drawings.length - 1)]
-  const chosen = useMemo(() => (shown ? [shown] : []), [shown])
+  const chosen = useMemo(() => (whole ? drawings : shown ? [shown] : []), [whole, drawings, shown])
   const saved = useApp((s) => s.settings.movie)
   const setup: MovieSetup = useMemo(() => ({ ...DEFAULT_MOVIE, ...saved }), [saved])
   const player = useMovie(chosen, setup)
   // The day as 2026-12-25, so files sort by date.
-  const share = useShare(player, `${shown?.label ?? 'Timelapse'} ${new Date(session.startedAt).toLocaleDateString('sv')}`)
+  const share = useShare(player, `${whole ? 'Session' : (shown?.label ?? 'Timelapse')} ${new Date(session.startedAt).toLocaleDateString('sv')}`)
 
   useEffect(() => {
     // Review has its own keys (arrows, tags); they rest while this is open.
@@ -59,12 +61,13 @@ export function TimelapseDialog({ session, pose, onClose }: { session: SessionRe
       if (e.key === ' ') {
         e.preventDefault()
         player.toggle()
-      } else if (e.key === 'ArrowRight') setAt((v) => Math.min(drawings.length - 1, v + 1))
+      } else if (whole) return
+      else if (e.key === 'ArrowRight') setAt((v) => Math.min(drawings.length - 1, v + 1))
       else if (e.key === 'ArrowLeft') setAt((v) => Math.max(0, v - 1))
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [onClose, player, share, drawings.length])
+  }, [onClose, player, share, whole, drawings.length])
 
   return (
     <div
@@ -77,6 +80,24 @@ export function TimelapseDialog({ session, pose, onClose }: { session: SessionRe
         <div className="flex shrink-0 items-center gap-2 px-5 py-3">
           <h2 className="mr-auto text-[17px] font-semibold">Timelapse</h2>
           {drawings.length > 1 && (
+            <fieldset disabled={share.busy} className="contents">
+              <Segmented<'whole' | 'one'>
+                label="How much"
+                value={whole ? 'whole' : 'one'}
+                onChange={(v) => {
+                  // Going to one drawing: the one on screen.
+                  if (v === 'one' && player.drawing !== undefined) setAt(player.drawing)
+                  setWhole(v === 'whole')
+                }}
+                options={[
+                  { value: 'whole', label: 'Whole session' },
+                  { value: 'one', label: 'One drawing' }
+                ]}
+              />
+            </fieldset>
+          )}
+          {drawings.length > 1 && whole && <span className="tnum min-w-28 text-center text-muted">{drawings[player.drawing ?? 0]?.label}</span>}
+          {drawings.length > 1 && !whole && (
             <>
               <IconButton label="Previous drawing (←)" disabled={at <= 0 || share.busy} className="disabled:opacity-40" onClick={() => setAt(at - 1)}>
                 <ArrowLeft size={18} />
@@ -108,6 +129,8 @@ interface Player {
   error: string | null
   playing: boolean
   time: number
+  /** Which of the drawings is on screen. */
+  drawing?: number
   toggle(): void
   pause(): void
   seek(seconds: number): void
@@ -209,6 +232,7 @@ function useMovie(drawings: Drawing[], { look, corner, length, skipZoomedIn }: M
     error,
     playing,
     time,
+    drawing: movie && plan?.shots.length ? movie.recordings[plan.shots[shotAt(plan, time)].recording].drawing : undefined,
     toggle: () => {
       if (!plan) return
       if (!playing && clock.current >= plan.seconds) setTime((clock.current = 0))
