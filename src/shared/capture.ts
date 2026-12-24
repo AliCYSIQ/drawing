@@ -8,6 +8,7 @@
 // the app it belongs to was restarted). When that can't tell windows apart,
 // the capture says so and asks you to pick, instead of guessing.
 
+import type { CutHow } from './canvas'
 import type { Region } from './types'
 
 /** Part of a window, as fractions (0–1) of the window's own picture, so it keeps up with resizing and scaling. */
@@ -26,6 +27,22 @@ export interface CaptureWindow {
   hint?: string
   /** Part of the window; none = the whole window. */
   crop?: Crop
+  /** Follow the canvas: find the drawing in the window at every capture (see canvas.ts). `crop` isn't used then. */
+  follow?: boolean
+}
+
+/** The whole window a capture was cut from, kept so the cut can be fixed in Review. */
+export interface WholePicture {
+  path: string
+  /** Where the capture was cut from it. */
+  crop: Crop
+}
+
+/** Where "Follow the canvas" would cut a window right now. */
+export interface FoundCanvas {
+  crop: Crop
+  how: CutHow
+  note?: string
 }
 
 /** What a capture takes: a chosen window, or (older setups) a fixed area of the screen. */
@@ -39,6 +56,10 @@ export interface CaptureResult {
   hint?: string
   /** Its title now. */
   title?: string
+  /** Follow the canvas: what the picture was cut to. */
+  how?: CutHow
+  /** Something to know about a picture that was taken (part of the paper is off screen). */
+  note?: string
 }
 
 /** One open window, as listed for the picker. */
@@ -130,5 +151,6 @@ export function flatColour(bgra: Uint8Array | Buffer, width: number, height: num
 export function describeTarget(t: CaptureTarget | null): string {
   if (!t) return 'Nothing chosen yet.'
   if (t.kind === 'screen') return `A fixed area of the screen (${Math.round(t.region.width)} × ${Math.round(t.region.height)}): whatever is on top there is captured.`
+  if (t.window.follow) return `The canvas in “${t.window.title}”, found again at every capture, so panels can open, close and move.`
   return `${t.window.crop ? 'Part of' : 'The whole'} window “${t.window.title}”, even when another window is in front of it.`
 }

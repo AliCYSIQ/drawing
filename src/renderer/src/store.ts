@@ -479,6 +479,7 @@ export const useApp = create<State>((set, get) => ({
     void window.api.setSessionActive(true)
     // A fixed screen area would catch the app's own window; a chosen window can't.
     if (plan.capture && captureTargetOf(get().settings)?.kind === 'screen') void window.api.setCaptureProtection(true)
+    if (plan.capture) prepareCapture(get().settings)
   },
 
   resumeSession(id) {
@@ -612,6 +613,7 @@ export const useApp = create<State>((set, get) => ({
     const free = freeStart(uid(), Date.now(), { skillId, capture, links })
     set({ free, view: { name: 'session' }, settings: { ...get().settings, freeRun: free, freeCapture: capture } })
     void window.api.setSessionActive(true)
+    if (capture) prepareCapture(get().settings)
   },
 
   toggleFree() {
@@ -799,6 +801,20 @@ useApp.subscribe((state, prev) => {
 
 export function initialPlan(settings: Settings): SessionPlan {
   return { ...DEFAULT_PLAN, ...settings.lastPlan }
+}
+
+let notedSession = ''
+/** The picture was taken, but there is something to know about it: say it once per session, not at every pose. */
+export function captureNote(sessionId: string, note: string): void {
+  if (notedSession === sessionId) return
+  notedSession = sessionId
+  useApp.getState().notify(`Canvas capture: ${note}`)
+}
+
+/** Following the canvas: ask ahead, so the first capture is as quick as the others. */
+function prepareCapture(settings: Settings): void {
+  const target = captureTargetOf(settings)
+  if (target?.kind === 'window' && target.window.follow) void window.api.prepareCapture(target)
 }
 
 let lastCaptureError = ''

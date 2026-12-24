@@ -23,7 +23,7 @@ import {
   type MemoryStep
 } from '../lib/memoryEngine'
 import { chime } from '../lib/sound'
-import { captureFailed, captureNow, useApp } from '../store'
+import { captureFailed, captureNote, captureNow, useApp } from '../store'
 
 /**
  * Memory mode, after the study loop from Kim Jung Gi's memory practice:
@@ -68,6 +68,7 @@ export function MemorySession() {
             captureNow(r.id, idx).then((c) => {
               if (c.path) useApp.getState().updateResult(idx, { capturePath: c.path })
               else captureFailed(c.error)
+              if (c.note) captureNote(r.id, c.note)
             })
           )
         }

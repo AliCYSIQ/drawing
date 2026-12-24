@@ -5,9 +5,12 @@ import { BrowserWindow, desktopCapturer, ipcMain, screen } from 'electron'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Region } from '@shared/types'
-import { cropRect, findWindow, flatColour, type CaptureResult, type CaptureTarget, type CaptureWindow, type WindowChoice } from '@shared/capture'
+import { boxToCrop, canvasInPicture, findCut, OFF_SCREEN_NOTE, type CanvasInfo, type Cut } from '@shared/canvas'
+import { cropRect, findWindow, flatColour, type CaptureResult, type CaptureTarget, type CaptureWindow, type FoundCanvas, type WindowChoice } from '@shared/capture'
+import { canAskWindows, canvasInfo } from './canvasArea'
 import { timedSync } from './log'
 import { dataDir } from './store'
+import { keepWhole } from './wholePictures'
 
 /**
  * Show a see-through window over the display under the mouse and let the user
@@ -133,9 +136,45 @@ export async function windowPreview(id: string): Promise<string | null> {
   return s && !s.thumbnail.isEmpty() ? s.thumbnail.toDataURL() : null
 }
 
+/** The size to ask a window's picture in: its own size when known, so lines stay sharp. */
+function pictureSize(info: CanvasInfo | null): { width: number; height: number } {
+  return info && info.window.width > 0 && info.window.height > 0 ? { width: Math.round(info.window.width), height: Math.round(info.window.height) } : fullSize()
+}
+
+/** Follow the canvas: where the drawing is in this picture of the window. */
+function cutFor(img: Electron.NativeImage, info: CanvasInfo | null, asked: { width: number; height: number }): Cut {
+  const { width, height } = img.getSize()
+  const area = info ? canvasInPicture(info, width, height, asked) : null
+  return timedSync('finding the canvas', () => findCut(img.toBitmap(), width, height, area))
+}
+
+/** Get ready to follow the canvas: the first question to Windows is the slow one, so it is asked before the first pose ends. */
+export async function prepareCapture(target: CaptureTarget): Promise<void> {
+  if (target.kind === 'window' && target.window.follow) await canvasInfo(target.window.hint ?? 'window:0:0')
+}
+
+/** Where "Follow the canvas" would cut this window now, for the setup screen. */
+export async function findCanvas(id: string): Promise<FoundCanvas | null> {
+  const info = await canvasInfo(id)
+  const asked = pictureSize(info)
+  const img = (await openWindows(asked)).find((x) => x.id === id)?.thumbnail
+  if (!img || img.isEmpty()) return null
+  const { width, height } = img.getSize()
+  const cut = cutFor(img, info, asked)
+  return { crop: boxToCrop(cut.box, width, height), how: cut.how, ...(cut.offScreen ? { note: OFF_SCREEN_NOTE } : {}) }
+}
+
 /** Capture the chosen window (or part of it) into the session's captures. Never falls back to the screen. */
 export async function captureWindow(chosen: CaptureWindow, sessionId: string, index: number): Promise<CaptureResult> {
-  const sources = await openWindows(fullSize())
+  let askedAbout = chosen.hint
+  let info = chosen.follow && askedAbout ? await canvasInfo(askedAbout) : null
+  if (chosen.follow && !info && canAskWindows()) {
+    // Its app was restarted (or this is the first time): find it by name first, so its picture is asked for in its own size.
+    const now = findWindow((await openWindows({ width: 0, height: 0 })).map((s) => ({ id: s.id, name: s.name })), chosen)
+    if ('id' in now) info = await canvasInfo((askedAbout = now.id))
+  }
+  const asked = pictureSize(info)
+  const sources = await openWindows(asked)
   const match = findWindow(
     sources.map((s) => ({ id: s.id, name: s.name })),
     chosen
@@ -152,7 +191,10 @@ export async function captureWindow(chosen: CaptureWindow, sessionId: string, in
   const img = source.thumbnail
   if (img.isEmpty()) return { error: `The window “${match.title}” gave no picture. Is it minimized?`, hint: match.id, title: match.title }
   const { width, height } = img.getSize()
-  const rect = cropRect(chosen.crop, width, height)
+  // Another window than the one asked about above (its handle was used again).
+  if (chosen.follow && match.id !== askedAbout) info = await canvasInfo(match.id)
+  const cut = chosen.follow ? cutFor(img, info, asked) : null
+  const rect = cut ? cut.box : cropRect(chosen.crop, width, height)
   const part = rect.width === width && rect.height === height ? img : img.crop(rect)
   const size = part.getSize()
   const look = flatColour(part.toBitmap(), size.width, size.height)
@@ -162,6 +204,11 @@ export async function captureWindow(chosen: CaptureWindow, sessionId: string, in
   const file = join(dir, `${String(index + 1).padStart(3, '0')}.png`)
   const png = timedSync('window capture encode', () => part.toPNG())
   await writeFile(file, png)
+  if (cut) {
+    const whole = part === img ? png : timedSync('whole window encode', () => img.toPNG())
+    await keepWhole(file, whole, boxToCrop(cut.box, width, height))
+    return { path: file, hint: match.id, title: match.title, how: cut.how, ...(cut.offScreen ? { note: OFF_SCREEN_NOTE } : {}) }
+  }
   return { path: file, hint: match.id, title: match.title }
 }
 

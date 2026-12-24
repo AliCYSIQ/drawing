@@ -1,6 +1,7 @@
 // Review data changes, kept pure so they can be tested: removing and renaming
 // the images of a drawing (canvas capture, photos of the drawing, page photos).
 
+import type { Crop } from '@shared/capture'
 import type { PoseResult, SessionRecord, Stroke } from '@shared/types'
 
 /** Marks on the reference are stored with the drawing marks, under this key. */
@@ -135,6 +136,42 @@ export function removeSource(
     )
   }
   return { session: next, undo }
+}
+
+/** Points on one cut of a picture, moved to where they are on another cut of it. */
+function moveStrokes(strokes: Stroke[], from: Crop, to: Crop): Stroke[] {
+  return strokes.map((s) =>
+    s.map((p) => ({ x: (from.x + p.x * from.width - to.x) / to.width, y: (from.y + p.y * from.height - to.y) / to.height }))
+  )
+}
+
+/**
+ * A capture was cut again from its whole window: use the new file, with the
+ * name and the marks of the old one. Marks move with the picture, so they
+ * stay on the lines they were drawn on. The other way round undoes it.
+ */
+export function replaceCapture(session: SessionRecord, from: string, to: string, fromCrop: Crop, toCrop: Crop): SessionRecord {
+  const poses = session.poses.map((p) => {
+    if (p.capturePath !== from) return p
+    const marks = { ...p.marks }
+    for (const [a, b] of [[from, to], [overlayKey(from), overlayKey(to)]]) {
+      if (!marks[a]) continue
+      marks[b] = moveStrokes(marks[a], fromCrop, toCrop)
+      delete marks[a]
+    }
+    return { ...p, capturePath: to, ...(p.marks ? { marks } : {}) }
+  })
+  const labels = { ...session.labels }
+  if (labels[from]) {
+    labels[to] = labels[from]
+    delete labels[from]
+  }
+  return {
+    ...session,
+    poses,
+    ...(session.drawings ? { drawings: session.drawings.map((d) => (d === from ? to : d)) } : {}),
+    ...(session.labels ? { labels } : {})
+  }
 }
 
 /**

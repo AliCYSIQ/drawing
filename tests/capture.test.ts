@@ -67,5 +67,6 @@ describe('blank pictures', () => {
 it('describes the setup in words', () => {
   expect(describeTarget(null)).toMatch(/Nothing/)
   expect(describeTarget({ kind: 'window', window: { title: 'CSP', crop: { x: 0, y: 0, width: 1, height: 1 } } })).toMatch(/Part of window “CSP”/)
+  expect(describeTarget({ kind: 'window', window: { title: 'CSP', follow: true } })).toMatch(/canvas in “CSP”/)
   expect(describeTarget({ kind: 'screen', region: { displayId: 1, x: 0, y: 0, width: 300, height: 200 } })).toMatch(/whatever is on top/)
 })

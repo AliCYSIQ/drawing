@@ -18,7 +18,7 @@ import {
   type Step
 } from '../lib/sessionEngine'
 import { chime } from '../lib/sound'
-import { captureFailed, captureNow, useApp } from '../store'
+import { captureFailed, captureNote, captureNow, useApp } from '../store'
 
 export function Session() {
   const run = useApp((s) => s.run)
@@ -42,6 +42,7 @@ export function Session() {
             captureNow(r.id, index).then((c) => {
               if (c.path) setCapture(index, c.path)
               else captureFailed(c.error)
+              if (c.note) captureNote(r.id, c.note)
             })
           )
         }

@@ -12,7 +12,7 @@ import type {
   UpdateStatus
 } from './types'
 import type { BackupInfo, ResetPart } from './reset'
-import type { CaptureResult, CaptureTarget, WindowChoice } from './capture'
+import type { CaptureResult, CaptureTarget, Crop, FoundCanvas, WholePicture, WindowChoice } from './capture'
 
 /** What the preload script exposes as `window.api`. */
 export interface Api {
@@ -83,6 +83,14 @@ export interface Api {
   listWindows(): Promise<WindowChoice[]>
   /** A big picture of one window, for choosing the part to capture; null if it isn't open. */
   windowPreview(id: string): Promise<string | null>
+  /** Follow the canvas: get ready before the first capture, so it doesn't wait. */
+  prepareCapture(target: CaptureTarget): Promise<void>
+  /** Follow the canvas: where it would cut this window now; null if the window isn't open. */
+  findCanvas(id: string): Promise<FoundCanvas | null>
+  /** The whole window a capture was cut from (kept by "Follow the canvas"); null for other captures. */
+  wholePicture(path: string): Promise<WholePicture | null>
+  /** Cut a capture again from its whole window; returns the new file (the old one stays until it is deleted). */
+  cutAgain(path: string, crop: Crop): Promise<string | null>
   setCaptureProtection(on: boolean): Promise<void>
 
   minimize(): void

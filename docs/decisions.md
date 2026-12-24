@@ -2,6 +2,17 @@
 
 Why the app works the way it does. Newest first.
 
+## 2026-12-25: follow the canvas
+
+**A third way to capture: "Follow the canvas (automatic)".** "The whole window" and "Part of it" stay exactly as they were.
+- **Why:** a part is a share of the window, so it follows resizing, but not panels. With a panel closed in Moko, the saved part lost the left 16% of the paper.
+- **How:** at every capture, (1) Windows is asked where the app's canvas area is, which leaves out all panels; (2) the paper is found inside it, as the straight rectangle on the flat grey around it; (3) if that isn't clear (a turned canvas), the whole canvas area is kept. For apps that don't tell, the paper is looked for in the whole window, and if that isn't clear either, the whole window is kept. Unsure always means more picture, never less.
+- **Asking Windows** uses its accessibility interface (UI Automation), which only reads positions. Electron has no API for it, so a hidden PowerShell process does it: no native module to build. It stays open between captures (starting takes about half a second, answers about 15 ms), ends with the app or after 15 minutes without captures, and after two failures it isn't tried again until the app restarts.
+- **Known by name:** Moko (its canvas has the id "view") and Clip Studio Paint (its biggest pane), checked with Moko 1.0.1 and Clip Studio 5.1.2. An update to either could change this; finding the paper in the picture then takes over.
+- **A window's picture isn't always the window:** with a standard Windows frame it shows only the inside, for Moko and Clip Studio all of it. The picture's shape decides which; when nothing fits, the area isn't used.
+- **The whole window is kept too**, next to the capture (`001.window.png`, and `001.window.json` with where it was cut), so Review can "Fix the crop". That makes a new file, so Undo works, and red marks move with the picture. It costs roughly 0.2 to 1 MB more per pose, and goes with the capture or the session.
+- **Limits:** paper that is off screen can't be captured (the app says so once per session); controls floating over the paper are in the picture; a minimized window can't be captured.
+
 ## 2026-12-12: v0.4 decisions (data version 5)
 
 **Values, not "posterize" as Draw Gestures does it.** Draw Gestures' Posterize (0–12) turns the image grey and blurs it more and more; it never groups values, and from about 6 the figure melts. Here Values groups brightness into 2–5 flat greys (2 is a silhouette), and "simplify" is a separate small blur first, like squinting. It's one SVG filter on the `<img>` (`feColorMatrix` to brightness, `feComponentTransfer` discrete), so there is no image processing in the app and it follows zoom, flip and float mode.
