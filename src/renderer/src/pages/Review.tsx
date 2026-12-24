@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { imageUrl, thumbUrl } from '@shared/api'
 import type { SessionRecord, Stroke } from '@shared/types'
 import { mistakeList, tagsFor } from '../lib/mistakes'
+import { FixCropButton } from '../components/FixCrop'
 import { Compare, drawingSources, ZoomPane, type DrawingSource } from '../components/Compare'
 import { ArrowLeft, ArrowRight, Camera, Check, Play, Redo } from '../components/Icons'
 import { Button, IconButton } from '../components/ui'
@@ -286,6 +287,7 @@ function PoseReview({ sessionId, startAt = 0 }: { sessionId: string; startAt?: n
           onAddPhotos={addPosePhotos}
           onRemoveSource={setConfirmRemove}
           onRenameSource={renameImage}
+          sourceActions={(s) => s.kind === 'capture' && <FixCropButton sessionId={session.id} path={s.path} />}
           emptyHint="Hold your page next to the screen and check the main line first, then proportions and tilt. Or add a photo to see them side by side."
         />
 
@@ -514,6 +516,7 @@ function FreeReview({ session }: { session: SessionRecord }) {
             />
           </label>
           <LinkedFiles links={session.links ?? []} update={(fn) => updateSession(session.id, (s) => ({ ...s, links: fn(s.links ?? []) }))} />
+          {shown && <FixCropButton sessionId={session.id} path={shown} className="self-start" />}
           {shown && (
             <Button tone="ghost" className="self-start" onClick={() => setConfirmRemove({ path: shown, label: label(shown, drawings.indexOf(shown)), kind: 'photo' })}>
               Remove this picture…

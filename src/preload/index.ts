@@ -49,6 +49,10 @@ const api: Api = {
   capture: (target, sessionId, index) => ipcRenderer.invoke('capture:grab', target, sessionId, index),
   listWindows: () => ipcRenderer.invoke('capture:windows'),
   windowPreview: (id) => ipcRenderer.invoke('capture:preview', id),
+  prepareCapture: (target) => ipcRenderer.invoke('capture:prepare', target),
+  findCanvas: (id) => ipcRenderer.invoke('capture:findCanvas', id),
+  wholePicture: (path) => ipcRenderer.invoke('capture:whole', path),
+  cutAgain: (path, crop) => ipcRenderer.invoke('capture:cutAgain', path, crop),
   setCaptureProtection: (on) => ipcRenderer.invoke('capture:protect', on),
 
   minimize: () => ipcRenderer.send('window:minimize'),

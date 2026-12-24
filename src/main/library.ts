@@ -8,6 +8,7 @@ import type { FolderInfo, FolderTree, FoundFile, PinFile, PinterestImport, Scann
 import { fetchBoard, PINTEREST_UA, type PinImage } from './pinterest'
 import { log, timedSync } from './log'
 import { dataDir } from './store'
+import { dropWhole } from './wholePictures'
 
 export const IMAGE_EXTS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp', '.avif'])
 const MAX_DOWNLOAD = 50 * 1024 * 1024
@@ -429,9 +430,15 @@ export async function thumbnail(path: string, size: number): Promise<string | nu
 export async function deleteSessionFile(path: string): Promise<boolean> {
   if (![dataDir('captures'), dataDir('photos')].some((dir) => isInside(dir, path))) return false
   await rm(path, { force: true })
+  if (isInside(dataDir('captures'), path)) await dropWhole(path)
   // The session's folder goes too once it is empty (rmdir never removes a folder with files).
   await rmdir(dirname(path)).catch(() => {})
   return true
+}
+
+/** A file in the app's own captures folder. */
+export function isCaptureFile(path: string): boolean {
+  return typeof path === 'string' && isInside(dataDir('captures'), path)
 }
 
 function isInside(dir: string, path: string): boolean {

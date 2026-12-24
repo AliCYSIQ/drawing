@@ -12,7 +12,7 @@ app.whenReady().then(async () => {
     w.loadURL(`data:text/html,<title>${title}</title>${encodeURIComponent(html)}`)
     return w
   }
-  mk('Sketch.clip - Fake Paint Studio', '<body style="margin:0;background:red"><div style="position:fixed;left:40%;top:40%;width:20%;height:20%;background:black"></div></body>', 150)
+  mk('Sketch.art - Fake Easel Program', '<body style="margin:0;background:red"><div style="position:fixed;left:40%;top:40%;width:20%;height:20%;background:black"></div></body>', 150)
   await new Promise((r) => setTimeout(r, 500))
   mk('Reference page - Fake Browser', '<body style="margin:0;background:blue"></body>', 150, true)
   void ipcMain

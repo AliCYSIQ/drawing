@@ -5,8 +5,8 @@ import { isAbsolute, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { DEFAULT_FLOAT, type FloatState, type Hotkeys, type Region, type StoreName } from '@shared/types'
 import type { ResetPart } from '@shared/reset'
-import { capture, listWindows, pickRegion, windowPreview } from './capture'
-import type { CaptureTarget } from '@shared/capture'
+import { capture, findCanvas, listWindows, pickRegion, prepareCapture, windowPreview } from './capture'
+import type { CaptureTarget, Crop } from '@shared/capture'
 import { attachFloat, boundsBeforeFloat, getFloat, setFloat, setHotkeys, setSessionActive } from './float'
 import {
   cleanStoredFiles,
@@ -18,6 +18,7 @@ import {
   importPinterest,
   importUrl,
   inspectFolder,
+  isCaptureFile,
   isImagePath,
   keepPhoto,
   keepReference,
@@ -33,6 +34,7 @@ import { dataDir, exportZip, load, loadAllMarks, save, saveMarks } from './store
 import { migrateDataDir } from './migrate'
 import { cleanSessionFiles, type SessionFileUse } from './sessionFiles'
 import { attachUpdater, checkForUpdates, getUpdateStatus, installUpdate, releasesUrl } from './updater'
+import { cutAgain, wholeOf } from './wholePictures'
 import { loadWindowState, trackWindowState } from './windowState'
 
 // Tests point the app at a throwaway data folder.
@@ -237,6 +239,10 @@ function registerIpc(): void {
   handle('capture:grab', (target: CaptureTarget, sessionId: string, index: number) => capture(target, sessionId, index))
   handle('capture:windows', () => listWindows())
   handle('capture:preview', (id: string) => windowPreview(id))
+  handle('capture:prepare', (target: CaptureTarget) => prepareCapture(target))
+  handle('capture:findCanvas', (id: string) => findCanvas(id))
+  handle('capture:whole', (path: string) => (isCaptureFile(path) ? wholeOf(path) : null))
+  handle('capture:cutAgain', (path: string, crop: Crop) => (isCaptureFile(path) ? cutAgain(path, crop) : null))
   // Keeps the app's own window out of captures (Windows 10 2004+), so a
   // float window over the canvas doesn't end up in the drawing.
   handle('capture:protect', (on: boolean) => main?.setContentProtection(on))

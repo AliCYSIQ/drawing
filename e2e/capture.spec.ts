@@ -68,7 +68,7 @@ const act = (title: string, what: 'minimize' | 'restore' | 'close' | 'resize' | 
     [title, what] as const
   )
 
-const CANVAS = 'Sketch.clip - Fake Paint Studio'
+const CANVAS = 'Sketch.art - Fake Easel Program'
 
 test('the window picker lists the other apps, not this one', async () => {
   const list = await page.evaluate(() => window.api.listWindows())

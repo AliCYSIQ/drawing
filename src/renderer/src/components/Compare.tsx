@@ -69,6 +69,7 @@ export function Compare({
   onAddPhotos,
   onRemoveSource,
   onRenameSource,
+  sourceActions,
   penDefault = false,
   emptyHint
 }: {
@@ -86,6 +87,8 @@ export function Compare({
   onAddPhotos?: (paths: string[]) => void
   onRemoveSource?: (source: DrawingSource) => void
   onRenameSource?: (source: DrawingSource, name: string) => void
+  /** More buttons for the drawing image that is shown. */
+  sourceActions?: (source: DrawingSource) => React.ReactNode
   penDefault?: boolean
   /** Shown when there is no drawing image yet. */
   emptyHint?: string
@@ -244,6 +247,7 @@ export function Compare({
             </Button>
           </>
         )}
+        {source && sourceActions?.(source)}
         {onAddPhotos && (
           <Button tone="ghost" className="ml-auto" onClick={addPhotos}>
             <Camera size={15} /> Add photo of this drawing

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_PLAN, type PoseResult, type SessionRecord } from '@shared/types'
-import { filesInUse, overlayKey, removeSource, renameSource } from '../src/renderer/src/lib/review'
+import { filesInUse, overlayKey, REFERENCE_KEY, removeSource, renameSource, replaceCapture } from '../src/renderer/src/lib/review'
 
 const pose = (extra: Partial<PoseResult> = {}): PoseResult => ({
   imageId: 'a',
@@ -97,5 +97,46 @@ describe('renaming', () => {
   it('a name is trimmed; an empty name goes back to the usual one', () => {
     expect(renameSource(session(), '/c/1.png', '  First try ').labels?.['/c/1.png']).toBe('First try')
     expect(renameSource(session(), '/p/page1.jpg', '   ').labels?.['/p/page1.jpg']).toBeUndefined()
+  })
+})
+
+describe('a capture cut again from its whole window', () => {
+  const from = 'captures/s/001.png'
+  const to = 'captures/s/001-c1.png'
+  const small = { x: 0.25, y: 0.25, width: 0.5, height: 0.5 }
+  const whole = { x: 0, y: 0, width: 1, height: 1 }
+  const pose = (capturePath: string) => ({ imageId: 'i', imagePath: 'i.jpg', plannedSeconds: 30, spentMs: 1000, skipped: false, mistakes: [], redo: false, capturePath })
+  const session = {
+    id: 's',
+    startedAt: 0,
+    endedAt: 1,
+    activeMs: 1,
+    plan: {},
+    poses: [
+      { ...pose(from), marks: { [from]: [[{ x: 0.5, y: 0.5 }, { x: 0, y: 1 }]], [overlayKey(from)]: [[{ x: 1, y: 0 }]], [REFERENCE_KEY]: [[{ x: 0.1, y: 0.2 }]] } },
+      pose('captures/s/002.png')
+    ],
+    finished: true,
+    reviewed: false,
+    pagePhotos: [],
+    labels: { [from]: 'Arm study' },
+    drawings: [from, 'photos/s/a.jpg']
+  } as unknown as SessionRecord
+
+  it('takes the name along, and the marks stay on the same lines', () => {
+    const next = replaceCapture(session, from, to, small, whole)
+    expect(next.poses[0].capturePath).toBe(to)
+    expect(next.poses[1]).toBe(session.poses[1])
+    expect(next.labels).toEqual({ [to]: 'Arm study' })
+    expect(next.drawings).toEqual([to, 'photos/s/a.jpg'])
+    expect(next.poses[0].marks).toEqual({
+      [to]: [[{ x: 0.5, y: 0.5 }, { x: 0.25, y: 0.75 }]],
+      [overlayKey(to)]: [[{ x: 0.75, y: 0.25 }]],
+      [REFERENCE_KEY]: [[{ x: 0.1, y: 0.2 }]]
+    })
+  })
+
+  it('the other way round is the undo', () => {
+    expect(replaceCapture(replaceCapture(session, from, to, small, whole), to, from, whole, small)).toEqual(session)
   })
 })

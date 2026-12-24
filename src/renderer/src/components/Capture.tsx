@@ -1,10 +1,12 @@
 // Choosing what the canvas capture takes: a window (like PureRef's "pin to a
-// window": choose it once, it is remembered), the whole of it or a part.
+// window": choose it once, it is remembered), then the canvas in it (found
+// again at every capture), the whole of it, or a fixed part.
 // Also the small preview that shows a capture so it can be kept or retaken.
 
 import { useEffect, useRef, useState } from 'react'
 import { imageUrl } from '@shared/api'
-import { describeTarget, type Crop, type WindowChoice } from '@shared/capture'
+import { describeCut } from '@shared/canvas'
+import { describeTarget, type CaptureResult, type Crop, type FoundCanvas, type WindowChoice } from '@shared/capture'
 import { captureNow, captureTargetOf, useApp } from '../store'
 import { Button } from './ui'
 
@@ -14,7 +16,7 @@ export function CaptureSetup() {
   const updateSettings = useApp((s) => s.updateSettings)
   const notify = useApp((s) => s.notify)
   const [picking, setPicking] = useState(false)
-  const [test, setTest] = useState<{ path?: string; error?: string } | null>(null)
+  const [test, setTest] = useState<CaptureResult | null>(null)
   const target = captureTargetOf(settings)
 
   const tryIt = async () => {
@@ -66,14 +68,27 @@ export function CaptureSetup() {
   )
 }
 
-/** Step 1: choose a window. Step 2: the whole window, or drag a part of it. */
+type Mode = 'follow' | 'whole' | 'part'
+const MODES: { value: Mode; label: string }[] = [
+  { value: 'follow', label: 'Follow the canvas (automatic)' },
+  { value: 'whole', label: 'The whole window' },
+  { value: 'part', label: 'Part of it (drag over the picture)' }
+]
+
+/** Step 1: choose a window. Step 2: follow the canvas in it, the whole window, or drag a part of it. */
 export function WindowPicker({ onClose }: { onClose: () => void }) {
   const updateSettings = useApp((s) => s.updateSettings)
   const notify = useApp((s) => s.notify)
   const [list, setList] = useState<WindowChoice[] | null>(null)
   const [chosen, setChosen] = useState<WindowChoice | null>(null)
   const [preview, setPreview] = useState<string | null>(null)
-  const [mode, setMode] = useState<'whole' | 'part'>('whole')
+  // Starts on what is set now; following the canvas for a first setup.
+  const [mode, setMode] = useState<Mode>(() => {
+    const now = useApp.getState().settings.captureWindow
+    return !now || now.follow ? 'follow' : now.crop ? 'part' : 'whole'
+  })
+  /** Where the canvas is in the chosen window: undefined while looking. */
+  const [found, setFound] = useState<FoundCanvas | null | undefined>(undefined)
   const [crop, setCrop] = useState<Crop | null>(null)
 
   const load = () => {
@@ -92,10 +107,27 @@ export function WindowPicker({ onClose }: { onClose: () => void }) {
     setPreview(await window.api.windowPreview(w.id))
   }
 
+  // Show what following the canvas would take, before it is chosen.
+  const lookIn = mode === 'follow' && preview ? chosen?.id : undefined
+  useEffect(() => {
+    setFound(undefined)
+    if (!lookIn) return
+    let here = true
+    void window.api
+      .findCanvas(lookIn)
+      .catch(() => null)
+      .then((f) => here && setFound(f))
+    return () => {
+      here = false
+    }
+  }, [lookIn])
+
   const save = () => {
     if (!chosen) return
-    updateSettings({ captureWindow: { title: chosen.title, hint: chosen.id, ...(mode === 'part' && crop ? { crop } : {}) } })
-    notify(`Captures now take ${mode === 'part' && crop ? 'part of' : 'the whole'} “${chosen.title}”.`)
+    updateSettings({
+      captureWindow: { title: chosen.title, hint: chosen.id, ...(mode === 'follow' ? { follow: true } : mode === 'part' && crop ? { crop } : {}) }
+    })
+    notify(mode === 'follow' ? `Captures now follow the canvas in “${chosen.title}”.` : `Captures now take ${mode === 'part' && crop ? 'part of' : 'the whole'} “${chosen.title}”.`)
     onClose()
   }
 
@@ -130,17 +162,23 @@ export function WindowPicker({ onClose }: { onClose: () => void }) {
             <>
               <h2 className="truncate text-[17px] font-semibold">“{chosen.title}”</h2>
               <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label="What to capture">
-                {(['whole', 'part'] as const).map((m) => (
-                  <label key={m} className={`flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 ring-1 ${mode === m ? 'bg-blue-soft ring-blue' : 'ring-line'}`}>
-                    <input type="radio" name="capture-mode" checked={mode === m} onChange={() => setMode(m)} className="accent-[var(--blue)]" />
-                    {m === 'whole' ? 'The whole window' : 'Part of it (drag over the picture)'}
+                {MODES.map((m) => (
+                  <label key={m.value} className={`flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 ring-1 ${mode === m.value ? 'bg-blue-soft ring-blue' : 'ring-line'}`}>
+                    <input type="radio" name="capture-mode" checked={mode === m.value} onChange={() => setMode(m.value)} className="accent-[var(--blue)]" />
+                    {m.label}
                   </label>
                 ))}
               </div>
               {preview ? (
-                <CropArea src={preview} enabled={mode === 'part'} crop={crop} onCrop={setCrop} />
+                <CropArea src={preview} enabled={mode === 'part'} crop={mode === 'follow' ? (found?.crop ?? null) : mode === 'part' ? crop : null} onCrop={setCrop} />
               ) : (
                 <p className="mt-4 text-red">That window can’t be captured right now (closed or minimized). Go back and pick another, or restore it.</p>
+              )}
+              {mode === 'follow' && preview && (
+                <p className="mt-2 text-[12.5px] text-muted" aria-live="polite">
+                  {found === undefined ? 'Looking for your canvas…' : found ? `${describeCut(found.how)}${found.note ? ` ${found.note}` : ''}` : 'The window couldn’t be looked at right now. Captures will try again.'} The canvas is
+                  found again at every capture, so you can open, close and move panels. The whole window is kept too, to fix a wrong cut in review.
+                </p>
               )}
               {mode === 'part' && <p className="mt-2 text-[12.5px] text-muted">The part is kept as a share of the window, so it follows when the window is resized; after big layout changes, choose it again.</p>}
             </>
@@ -171,8 +209,8 @@ export function WindowPicker({ onClose }: { onClose: () => void }) {
   )
 }
 
-/** The window's picture; with `enabled`, dragging marks the part to capture. */
-function CropArea({ src, enabled, crop, onCrop }: { src: string; enabled: boolean; crop: Crop | null; onCrop: (c: Crop | null) => void }) {
+/** The window's picture with a part of it marked; with `enabled`, dragging marks another. */
+export function CropArea({ src, enabled, crop, onCrop }: { src: string; enabled: boolean; crop: Crop | null; onCrop: (c: Crop | null) => void }) {
   const img = useRef<HTMLImageElement>(null)
   const start = useRef<{ x: number; y: number } | null>(null)
   const at = (e: React.PointerEvent) => {
@@ -204,7 +242,7 @@ function CropArea({ src, enabled, crop, onCrop }: { src: string; enabled: boolea
           if (crop && (crop.width < 0.02 || crop.height < 0.02)) onCrop(null)
         }}
       />
-      {enabled && crop && (
+      {crop && (
         <div
           className="pointer-events-none absolute border-2 border-blue bg-blue/10 shadow-[0_0_0_9999px_rgba(0,0,0,0.45)]"
           style={{ left: `${crop.x * 100}%`, top: `${crop.y * 100}%`, width: `${crop.width * 100}%`, height: `${crop.height * 100}%` }}
@@ -225,7 +263,7 @@ export function CapturePreview({
 }: {
   title: string
   /** `{}` while capturing. */
-  result: { path?: string; error?: string }
+  result: CaptureResult
   onRetake: () => void
   onClose: () => void
   onKeep?: () => void
@@ -243,6 +281,11 @@ export function CapturePreview({
           </p>
         )}
         {result.path && <img src={imageUrl(result.path)} alt="The capture" className="mt-3 max-h-[60vh] min-h-0 rounded object-contain ring-1 ring-line" />}
+        {result.path && (result.how || result.note) && (
+          <p className="mt-3 text-[12.5px] text-muted">
+            {result.how && describeCut(result.how)} {result.note && <span className="text-ink">{result.note}</span>}
+          </p>
+        )}
         <div className="mt-5 flex flex-wrap justify-end gap-2">
           <Button tone="ghost" onClick={onClose} disabled={busy}>
             {closeLabel}
