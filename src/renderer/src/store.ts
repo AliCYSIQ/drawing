@@ -24,7 +24,7 @@ import {
 import type { CaptureResult, CaptureTarget } from '@shared/capture'
 import { completeLevel } from './lib/challenges'
 import { freeBeat, freePause, freeRecord, freeRestore, freeStart, freeToggle } from './lib/freeEngine'
-import { planFolderIds, tidyAssets, type Item, type Lib } from './lib/library'
+import { pickedFolderNames, tidyAssets, type Item, type Lib } from './lib/library'
 import { createMemory, memoryStop, type MemoryState } from './lib/memoryEngine'
 import { allSessionFiles } from './lib/review'
 import { canResume, remainingPoses, remainingRefs, resumeSlots } from './lib/resume'
@@ -498,7 +498,7 @@ export const useApp = create<State>((set, get) => ({
     if (!refs.length) return
     const base = initialPlan(get().settings)
     // Your usual rest and capture settings; always reviewed afterwards, where then and now show side by side.
-    const plan: SessionPlan = { ...base, mode: 'classic', boardIds: [], folderIds: [], count: refs.length, shuffle: false, review: true }
+    const plan: SessionPlan = { ...base, mode: 'classic', boardIds: [], folderIds: [], imageIds: [], count: refs.length, shuffle: false, review: true }
     const slots = refs.map((r) => ({ imageId: r.imageId, imagePath: r.imagePath, fallbackPath: r.keptPath, seconds: r.seconds }))
     get().startRun({ plan, slots, revisit: true })
   },
@@ -564,9 +564,7 @@ export const useApp = create<State>((set, get) => ({
         : remainingPoses(run.engine)
     // Folder names now, so history can still find the session after renames.
     const { library } = get()
-    const boardNames = planFolderIds(run.plan)
-      .map((id) => library.folders.find((f) => f.id === id)?.name)
-      .filter((n): n is string => !!n)
+    const boardNames = pickedFolderNames(library, run.plan)
     const record: SessionRecord = {
       id: run.id,
       ...(boardNames.length ? { boardNames } : {}),

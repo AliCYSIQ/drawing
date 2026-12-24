@@ -13,7 +13,7 @@ import {
   recentlySeen,
   slotsForPlan
 } from '../lib/schedule'
-import { assetMap, childFolders, planFolderIds, poolFor } from '../lib/library'
+import { assetMap, childFolders, knownPicks, poolFor } from '../lib/library'
 import { currentStreak, dayKey, minutesByDay, recentMistakes } from '../lib/stats'
 import { CaptureSetup } from '../components/Capture'
 import { lastResumable } from '../lib/resume'
@@ -68,9 +68,10 @@ function ReferenceSetup() {
   const [plan, setPlanState] = useState<SessionPlan>(() => {
     const p = initialPlan(settings)
     // Plans from before v0.3 picked collections; they are folders now, with the same ids.
-    const known = planFolderIds(p).filter((id) => folders.some((f) => f.id === id))
+    const known = knownPicks(library, p)
+    if (!known.folderIds.length && !known.imageIds.length) known.folderIds = childFolders(folders, undefined).slice(0, 1).map((f) => f.id)
     const mode = p.mode === 'free' ? 'classic' : p.mode
-    return { ...p, mode, boardIds: [], folderIds: known.length ? known : childFolders(folders, undefined).slice(0, 1).map((f) => f.id) }
+    return { ...p, mode, boardIds: [], ...known }
   })
   const [presetName, setPresetName] = useState<string | null>(null)
   const setPlan = (patch: Partial<SessionPlan>) => setPlanState((p) => ({ ...p, ...patch }))
@@ -78,8 +79,8 @@ function ReferenceSetup() {
   const missing = useApp((s) => s.missing)
   const favoriteImages = library.favoriteImages
   const assets = useMemo(() => assetMap(library.assets), [library.assets])
-  // Every image in the picked folders, sub-folders included, each once.
-  const allImages = useMemo(() => poolFor(library, assets, plan.folderIds ?? []), [library, assets, plan.folderIds])
+  // Every image in the picked folders, sub-folders included, and the images picked one by one, each once.
+  const allImages = useMemo(() => poolFor(library, assets, plan.folderIds ?? [], plan.imageIds), [library, assets, plan.folderIds, plan.imageIds])
   // Images whose file is gone are skipped.
   const available = useMemo(() => availablePool({ missing }, allImages), [missing, allImages])
   const skipped = allImages.length - available.length
@@ -121,7 +122,7 @@ function ReferenceSetup() {
         <ResumeBanner />
         <RevisitBanner />
         <h1 className="pb-4 text-[22px] font-semibold tracking-[-0.01em]">What do you want to draw?</h1>
-        <FolderPicker value={plan.folderIds ?? []} onChange={(folderIds) => setPlan({ boardIds: [], folderIds })} />
+        <FolderPicker value={plan} onChange={(picks) => setPlan({ boardIds: [], ...picks })} />
 
         <div className="mt-6 divide-y divide-line border-t border-line">
           <Field label="Mode" hint={modeHint(plan.mode)}>
@@ -289,8 +290,7 @@ function ReferenceSetup() {
                     type="button"
                     className="h-8 pl-3 pr-1.5 text-[13px] text-ink hover:text-blue"
                     onClick={() => {
-                      const known = planFolderIds(p.plan).filter((id) => folders.some((f) => f.id === id))
-                      setPlanState({ ...DEFAULT_PLAN, ...p.plan, boardIds: [], folderIds: known })
+                      setPlanState({ ...DEFAULT_PLAN, ...p.plan, boardIds: [], ...knownPicks(library, p.plan) })
                     }}
                   >
                     {p.name}

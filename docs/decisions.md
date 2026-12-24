@@ -2,6 +2,12 @@
 
 Why the app works the way it does. Newest first.
 
+## 2026-12-25: picking single images
+
+- **Practice and Challenges pick single images too**, not only whole folders. They are saved as `imageIds` (asset ids, so moving a picture keeps it picked) next to `folderIds`; plans without them work as before, so no migration.
+- **Clicking an image of a picked folder lets go of only that one:** the folder becomes its other images and sub-folders. Pictures added to that folder later aren't picked by themselves then; picking the folder again brings that back.
+- **An empty folder doesn't open in the picker**, because there is nothing to pick: a message says so, with a way to its place in the Library. In the Library empty folders still open, since that is where images are dropped into them.
+
 ## 2026-12-25: follow the canvas
 
 **A third way to capture: "Follow the canvas (automatic)".** "The whole window" and "Part of it" stay exactly as they were.

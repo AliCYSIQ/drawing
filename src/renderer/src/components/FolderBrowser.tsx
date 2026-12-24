@@ -73,7 +73,7 @@ export function libraryPasteWins(): boolean {
 /** Pick these folders on Practice and go there. */
 export function practiceFolders(ids: string[]): void {
   const { settings, updateSettings, go } = useApp.getState()
-  updateSettings({ lastPlan: { ...DEFAULT_PLAN, ...settings.lastPlan, boardIds: [], folderIds: ids } })
+  updateSettings({ lastPlan: { ...DEFAULT_PLAN, ...settings.lastPlan, boardIds: [], folderIds: ids, imageIds: [] } })
   go({ name: 'practice' })
 }
 

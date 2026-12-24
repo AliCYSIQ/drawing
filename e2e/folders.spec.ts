@@ -101,3 +101,44 @@ test('search finds folders by name or tag, and images by name, anywhere', async 
   await tile('Hands').click()
   await expect(page.getByText('This folder is empty')).toBeVisible()
 })
+
+test('Practice: an empty folder says so instead of opening; single images can be picked', async () => {
+  await page.getByRole('button', { name: 'Practice', exact: true }).click()
+  await page.getByRole('radio', { name: 'Classic' }).click()
+  const clear = page.getByRole('button', { name: 'Clear', exact: true })
+  if (await clear.isVisible()) await clear.click()
+  const path = page.getByRole('navigation', { name: 'Folder path' })
+  await tile('Hands').click()
+  await expect(page.getByText('“Hands” is empty.')).toBeVisible()
+  await expect(path).not.toContainText('Hands')
+
+  // Only one image of the folder.
+  await tile(refsName()).click()
+  const image = (name: string) => page.getByRole('checkbox', { name: `${name}, image` })
+  await image('pose-02').click()
+  await expect(image('pose-02')).toBeChecked()
+  await expect(image('pose-03')).not.toBeChecked()
+  await expect(page.getByText('1 different images in all')).toBeVisible()
+  // The whole folder, then without one of its images.
+  await page.getByRole('button', { name: 'Pick this folder' }).click()
+  await expect(image('pose-03')).toBeChecked()
+  await image('pose-02').click()
+  await expect(image('pose-02')).not.toBeChecked()
+  await expect(page.getByText('1 of 2 images here picked')).toBeVisible()
+
+  await page.getByRole('spinbutton', { name: 'Custom seconds' }).fill('2')
+  await page.getByRole('spinbutton', { name: 'Number of poses' }).fill('2')
+  await page.getByRole('button', { name: 'Start drawing' }).click()
+  await expect(page.getByRole('heading', { name: 'Review' })).toBeVisible({ timeout: 15_000 })
+  await page.waitForTimeout(400)
+  const last = (await page.evaluate(() => window.api.load<{ boardNames: string[]; poses: { imagePath: string }[] }[]>('sessions')))!.at(-1)!
+  expect(last.poses.length).toBeGreaterThan(0)
+  for (const p of last.poses) expect(p.imagePath).toContain('pose-03')
+  expect(last.boardNames).toEqual([refsName()])
+
+  // The pick is remembered.
+  await page.reload()
+  await page.getByRole('button', { name: 'Practice', exact: true }).click()
+  await expect(page.getByLabel('Picked')).toContainText('1 single image')
+  await page.screenshot({ path: test.info().outputPath('picked.png') })
+})

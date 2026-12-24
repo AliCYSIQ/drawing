@@ -6,7 +6,7 @@ import { SkillPicker } from '../components/SkillPicker'
 import { ArrowLeft, Check, Lock, Plus, Trash } from '../components/Icons'
 import { Button, Empty, Field, IconButton, NumberField, PageHeader } from '../components/ui'
 import { currentLevel, isUnlocked, LADDERS, makeLadder, newLevel } from '../lib/challenges'
-import { childFolders, planFolderIds, poolFor } from '../lib/library'
+import { childFolders, planFolderIds, poolFor, type Picks } from '../lib/library'
 import { describeBlocks, estimateSeconds, formatDuration, slotsForLevel } from '../lib/schedule'
 import { availablePool, uid, useApp } from '../store'
 import { BlocksEditor } from './Practice'
@@ -22,18 +22,19 @@ function ChallengeList() {
   const setChallenges = useApp((s) => s.setChallenges)
   const go = useApp((s) => s.go)
   const [making, setMaking] = useState<LadderKind | 'custom' | null>(null)
-  const [folderIds, setFolderIds] = useState<string[]>(() => childFolders(folders, undefined).slice(0, 1).map((f) => f.id))
+  const [picks, setPicks] = useState<Picks>(() => ({ folderIds: childFolders(folders, undefined).slice(0, 1).map((f) => f.id), imageIds: [] }))
+  const nothing = !picks.folderIds.length && !picks.imageIds.length
   const [skillId, setSkillId] = useState<string | undefined>()
   const skills = useApp((s) => s.skills)
 
   const create = () => {
-    if (!making || !folderIds.length) return
+    if (!making || nothing) return
     const id = uid()
     const made: Challenge =
       making === 'custom'
         ? { id, name: 'My challenge', kind: 'custom', boardIds: [], levels: [newLevel(1)], completed: [], createdAt: Date.now() }
         : makeLadder(id, making, [], Date.now())
-    const ch: Challenge = { ...made, folderIds }
+    const ch: Challenge = { ...made, ...picks }
     setChallenges((list) => [...list, skillId ? { ...ch, skillId } : ch])
     setMaking(null)
     go({ name: 'challenges', challengeId: id })
@@ -74,11 +75,11 @@ function ChallengeList() {
       {making && (
         <div className="mt-4 rounded-lg bg-surface p-4 ring-1 ring-line">
           <div className="pb-3 font-semibold">Which folders should it use?</div>
-          <FolderPicker value={folderIds} onChange={setFolderIds} />
+          <FolderPicker value={picks} onChange={setPicks} />
           <div className="pb-2 pt-4 font-semibold">Skill it counts toward (optional)</div>
           <SkillPicker value={skillId} onChange={setSkillId} />
           <div className="mt-4 flex gap-2">
-            <Button tone="primary" disabled={!folderIds.length} onClick={create}>
+            <Button tone="primary" disabled={nothing} onClick={create}>
               Create challenge
             </Button>
             <Button tone="ghost" onClick={() => setMaking(null)}>
@@ -152,7 +153,7 @@ function ChallengeView({ challenge }: { challenge: Challenge }) {
 
   const level = challenge.levels[Math.min(selected, challenge.levels.length - 1)]
   const missing = useApp((s) => s.missing)
-  const pool = useMemo(() => availablePool({ missing }, poolFor(library, library.assets, planFolderIds(challenge))), [library, missing, challenge])
+  const pool = useMemo(() => availablePool({ missing }, poolFor(library, library.assets, planFolderIds(challenge), challenge.imageIds)), [library, missing, challenge])
   const unlocked = isUnlocked(challenge, selected)
   const attempts = sessions
     .filter((s) => s.challenge?.challengeId === challenge.id && s.challenge.level === selected)
@@ -167,6 +168,7 @@ function ChallengeView({ challenge }: { challenge: Challenge }) {
         ...settings.lastPlan,
         boardIds: [],
         folderIds: planFolderIds(challenge),
+        imageIds: challenge.imageIds ?? [],
         mode: 'class',
         blocks: level.blocks,
         shuffle: true,
@@ -337,7 +339,7 @@ function Editor({ challenge, update }: { challenge: Challenge; update: (p: Parti
   return (
     <div className="max-w-3xl">
       <Field label="Folders">
-        <FolderPicker value={planFolderIds(challenge)} onChange={(folderIds) => update({ boardIds: [], folderIds })} />
+        <FolderPicker value={challenge} onChange={(picks) => update({ boardIds: [], ...picks })} />
       </Field>
       <Field label="Skill" hint="Every level's session counts toward this skill in Stats.">
         <SkillPicker value={challenge.skillId} onChange={(skillId) => update({ skillId })} />

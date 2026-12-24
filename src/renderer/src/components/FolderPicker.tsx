@@ -1,8 +1,25 @@
 import { useMemo, useState } from 'react'
+import { thumbUrl } from '@shared/api'
 import type { Folder } from '@shared/types'
-import { assetMap, childFolders, countLabel, descendantIds, folderCounts, folderCover, folderLabel, folderPath, imagesBelow, poolSize } from '../lib/library'
+import {
+  assetMap,
+  childFolders,
+  countLabel,
+  folderCounts,
+  folderCover,
+  folderLabel,
+  folderPath,
+  imagesBelow,
+  imagesIn,
+  knownPicks,
+  poolSize,
+  sortItems,
+  toggleFolder,
+  toggleImage,
+  type Picks
+} from '../lib/library'
 import { useApp } from '../store'
-import { Check, Close, Folder as FolderIcon } from './Icons'
+import { Check, Close, Folder as FolderIcon, Images } from './Icons'
 import { FolderArt, FolderTrail, TileCheck } from './LibraryTiles'
 import { Button } from './ui'
 
@@ -12,15 +29,19 @@ let lastFolder: string | undefined
 /**
  * Choose what to practice. Browsing and picking are separate, so looking
  * around never changes what you picked:
- * - click a folder to open it (the path above goes back up)
+ * - click a folder to open it (the path above goes back up); an empty one
+ *   doesn't open, it says so
  * - the check in its corner picks it: every image inside, sub-folders included
  * - "Pick this folder" picks the folder you are in
+ * - its images show too: click them to pick only some
  * An image reached through two picked folders is drawn once.
  */
-export function FolderPicker({ value, onChange }: { value: string[]; onChange: (folderIds: string[]) => void }) {
+export function FolderPicker({ value, onChange }: { value: { boardIds?: string[]; folderIds?: string[]; imageIds?: string[] }; onChange: (picks: Picks) => void }) {
   const library = useApp((s) => s.library)
   const { folders, images } = library
   const go = useApp((s) => s.go)
+  const notify = useApp((s) => s.notify)
+  const missing = useApp((s) => s.missing)
   const [query, setQuery] = useState('')
   const [here, setHere] = useState<string | undefined>(() => (lastFolder && folders.some((f) => f.id === lastFolder) ? lastFolder : undefined))
   const open = (id?: string) => {
@@ -30,8 +51,14 @@ export function FolderPicker({ value, onChange }: { value: string[]; onChange: (
   }
   const assets = useMemo(() => assetMap(library.assets), [library.assets])
   const lib = { folders, images }
-  const picked = value.filter((id) => folders.some((f) => f.id === id))
-  const total = useMemo(() => poolSize({ folders, images }, assets, picked), [folders, images, assets, picked])
+  const picks = useMemo(() => knownPicks({ folders, images }, value), [folders, images, value])
+  const picked = picks.folderIds
+  const total = useMemo(() => poolSize({ folders, images }, assets, picks.folderIds, picks.imageIds), [folders, images, assets, picks])
+  /** Opening an empty folder would show nothing to pick, so it says so instead. */
+  const openFolder = (f: Folder) => {
+    if (imagesBelow(lib, f.id).length) return open(f.id)
+    notify(`“${f.name}” is empty.`, { label: 'Add images in Library', run: () => go({ name: 'library', folderId: f.id }) })
+  }
 
   if (!folders.length) {
     return (
@@ -47,11 +74,7 @@ export function FolderPicker({ value, onChange }: { value: string[]; onChange: (
   /** The picked folder above this one, if any (then this one is in already). */
   const pickedAbove = (f: Folder) => folderPath(folders, f.parentId).find((p) => picked.includes(p.id))
   const toggle = (f: Folder) => {
-    if (pickedAbove(f)) return
-    if (picked.includes(f.id)) return onChange(picked.filter((x) => x !== f.id))
-    // A picked folder takes over the folders picked inside it.
-    const inside = descendantIds(folders, f.id)
-    onChange([...picked.filter((x) => !inside.has(x)), f.id])
+    if (!pickedAbove(f)) onChange(toggleFolder(lib, picks, f.id))
   }
 
   const searching = query.trim() !== ''
@@ -60,11 +83,15 @@ export function FolderPicker({ value, onChange }: { value: string[]; onChange: (
     ? folders.filter((f) => words.every((w) => `${f.name} ${(f.tags ?? []).join(' ')}`.toLowerCase().includes(w)))
     : childFolders(folders, here)
   const current = folders.find((f) => f.id === here)
-  const hereImages = here ? folderCounts(lib, here).images : 0
+  const hereImages = searching ? [] : sortItems(imagesIn(images, here), 'name', () => 0, () => 0)
+  const hereIn = !!current && (picked.includes(current.id) || !!pickedAbove(current))
+  const single = new Set(picks.imageIds)
+  const gone = new Set(missing)
+  const hereOn = hereIn ? hereImages.length : hereImages.filter((i) => single.has(i.assetId)).length
 
   return (
     <div className="grid gap-3">
-      {picked.length > 0 && (
+      {(picked.length > 0 || single.size > 0) && (
         <div className="flex flex-wrap items-center gap-1.5" aria-label="Picked">
           {picked.map((id) => {
             const f = folders.find((x) => x.id === id)!
@@ -79,8 +106,21 @@ export function FolderPicker({ value, onChange }: { value: string[]; onChange: (
               </span>
             )
           })}
+          {single.size > 0 && (
+            <span className="tnum inline-flex h-7 items-center gap-1.5 rounded-full bg-blue-soft pl-2.5 pr-1 text-[13px] text-blue">
+              <Images size={13} /> {single.size} single {single.size === 1 ? 'image' : 'images'}
+              <button
+                type="button"
+                aria-label="Remove the single images"
+                onClick={() => onChange({ ...picks, imageIds: [] })}
+                className="flex h-5 w-5 items-center justify-center rounded-full hover:bg-blue/20"
+              >
+                <Close size={11} />
+              </button>
+            </span>
+          )}
           <span className="tnum px-1 text-[12.5px] text-muted">{total} different images in all</span>
-          <button type="button" onClick={() => onChange([])} className="px-1 text-[12.5px] text-muted hover:text-ink">
+          <button type="button" onClick={() => onChange({ folderIds: [], imageIds: [] })} className="px-1 text-[12.5px] text-muted hover:text-ink">
             Clear
           </button>
         </div>
@@ -120,7 +160,7 @@ export function FolderPicker({ value, onChange }: { value: string[]; onChange: (
                 <button
                   type="button"
                   aria-label={`${f.name}, folder, ${countLabel(folderCounts(lib, f.id))}`}
-                  onClick={() => open(f.id)}
+                  onClick={() => openFolder(f)}
                   className={`block w-full rounded-md p-1.5 text-left ring-1 transition-colors ${on ? 'bg-blue-soft ring-blue' : 'bg-surface ring-line hover:ring-muted'}`}
                 >
                   <FolderArt images={folderCover(lib, assets, f.id)} small label={countLabel(folderCounts(lib, f.id))} />
@@ -133,12 +173,48 @@ export function FolderPicker({ value, onChange }: { value: string[]; onChange: (
           })}
         </div>
       )}
-      {!shown.length && (
-        <p className="text-muted">
-          {searching ? `No folder matches “${query}”.` : hereImages ? `No folders in here; it holds ${hereImages} ${hereImages === 1 ? 'image' : 'images'}.` : 'This folder is empty.'}
-        </p>
+      {hereImages.length > 0 && (
+        <div className="grid gap-2">
+          <div className="tnum text-[12.5px] text-muted" aria-live="polite">
+            {hereOn} of {hereImages.length} {hereImages.length === 1 ? 'image' : 'images'} here picked. Click images to choose which ones.
+          </div>
+          <div
+            role="group"
+            aria-label="Images in this folder"
+            className="grid max-h-[420px] grid-cols-[repeat(auto-fill,minmax(clamp(84px,6vw,120px),1fr))] gap-2 overflow-y-auto p-0.5"
+          >
+            {hereImages.map((i) => {
+              const on = hereIn || single.has(i.assetId)
+              const path = assets.get(i.assetId)?.path
+              return (
+                <button
+                  key={i.id}
+                  type="button"
+                  role="checkbox"
+                  aria-checked={on}
+                  aria-label={`${i.name}, image`}
+                  title={i.name}
+                  onClick={() => onChange(toggleImage(lib, picks, i))}
+                  className={`relative aspect-[3/4] overflow-hidden rounded-md bg-surface ring-1 transition-shadow ${on ? 'ring-2 ring-blue' : 'opacity-70 ring-line hover:opacity-100 hover:ring-muted'}`}
+                >
+                  {path && !gone.has(i.assetId) ? (
+                    <img src={thumbUrl(path, 240)} alt="" loading="lazy" draggable={false} className="h-full w-full object-cover" />
+                  ) : (
+                    <span className="flex h-full items-center justify-center text-[12px] text-red">Missing</span>
+                  )}
+                  {on && (
+                    <span className="absolute left-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded bg-blue text-bg">
+                      <Check size={12} strokeWidth={2.6} />
+                    </span>
+                  )}
+                </button>
+              )
+            })}
+          </div>
+        </div>
       )}
-      {!searching && <p className="text-[12.5px] text-muted">Click a folder to open it. The check in its corner picks it, with everything inside.</p>}
+      {!shown.length && !hereImages.length && <p className="text-muted">{searching ? `No folder matches “${query}”.` : 'This folder is empty.'}</p>}
+      {!searching && <p className="text-[12.5px] text-muted">Click a folder to open it. The check in its corner picks it, with everything inside, also what you add later.</p>}
     </div>
   )
 }

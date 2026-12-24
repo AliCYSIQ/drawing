@@ -289,19 +289,21 @@ export function planFolderIds(plan: { boardIds?: string[]; folderIds?: string[] 
 }
 
 /**
- * Every image to practice from these folders, sub-folders included. An image
- * reached through two picked folders, or kept twice (a copy, or the same
+ * Every image to practice: from these folders, sub-folders included, and
+ * the images picked one by one (asset ids). An image reached through two picked folders, or kept twice (a copy, or the same
  * picture added twice), is in the pool once.
  */
-export function poolFor(lib: Lib, assets: Asset[] | Map<string, Asset>, folderIds: string[]): ImageRef[] {
+export function poolFor(lib: Lib, assets: Asset[] | Map<string, Asset>, folderIds: string[], imageIds: string[] = []): ImageRef[] {
   const byId = assets instanceof Map ? assets : assetMap(assets)
   const inFolders = new Set<string>()
   for (const id of folderIds) if (lib.folders.some((f) => f.id === id)) for (const d of descendantIds(lib.folders, id)) inFolders.add(d)
+  const single = new Set(imageIds)
   const seenAsset = new Set<string>()
   const seenHash = new Set<string>()
   const pool: ImageRef[] = []
   for (const entry of lib.images) {
-    if (!entry.folderId || !inFolders.has(entry.folderId) || seenAsset.has(entry.assetId)) continue
+    const picked = single.has(entry.assetId) || (!!entry.folderId && inFolders.has(entry.folderId))
+    if (!picked || seenAsset.has(entry.assetId)) continue
     seenAsset.add(entry.assetId)
     const a = byId.get(entry.assetId)
     if (!a) continue
@@ -314,9 +316,61 @@ export function poolFor(lib: Lib, assets: Asset[] | Map<string, Asset>, folderId
   return pool
 }
 
-/** How many different images these folders hold together (what the pool would have). */
-export function poolSize(lib: Lib, assets: Asset[] | Map<string, Asset>, folderIds: string[]): number {
-  return poolFor(lib, assets, folderIds).length
+/** How many different images these picks hold together (what the pool would have). */
+export function poolSize(lib: Lib, assets: Asset[] | Map<string, Asset>, folderIds: string[], imageIds: string[] = []): number {
+  return poolFor(lib, assets, folderIds, imageIds).length
+}
+
+/** What is picked to practice: whole folders, and single images (asset ids). */
+export interface Picks {
+  folderIds: string[]
+  imageIds: string[]
+}
+
+/** The picks that are still in the library. */
+export function knownPicks(lib: Lib, plan: { boardIds?: string[]; folderIds?: string[]; imageIds?: string[] }): Picks {
+  const inLibrary = new Set(lib.images.map((i) => i.assetId))
+  return {
+    folderIds: planFolderIds(plan).filter((id) => lib.folders.some((f) => f.id === id)),
+    imageIds: (plan.imageIds ?? []).filter((id) => inLibrary.has(id))
+  }
+}
+
+/** Pick a folder or let it go. A picked folder takes over the folders and images picked inside it. */
+export function toggleFolder(lib: Lib, picks: Picks, folderId: string): Picks {
+  if (picks.folderIds.includes(folderId)) return { ...picks, folderIds: picks.folderIds.filter((x) => x !== folderId) }
+  const inside = descendantIds(lib.folders, folderId)
+  const has = new Set(imagesBelow(lib, folderId).map((i) => i.assetId))
+  return { folderIds: [...picks.folderIds.filter((x) => !inside.has(x)), folderId], imageIds: picks.imageIds.filter((a) => !has.has(a)) }
+}
+
+/**
+ * Pick one image or let it go. Letting go of an image that is in through a
+ * picked folder keeps everything else of that folder: its other images are
+ * picked one by one, and its other sub-folders as folders.
+ */
+export function toggleImage(lib: Lib, picks: Picks, entry: LibraryImage): Picks {
+  const path = folderPath(lib.folders, entry.folderId)
+  const at = path.findIndex((f) => picks.folderIds.includes(f.id))
+  if (at < 0) {
+    const on = picks.imageIds.includes(entry.assetId)
+    return { ...picks, imageIds: on ? picks.imageIds.filter((a) => a !== entry.assetId) : [...picks.imageIds, entry.assetId] }
+  }
+  const folderIds = picks.folderIds.filter((id) => id !== path[at].id)
+  const imageIds = new Set(picks.imageIds)
+  for (let i = at; i < path.length; i++) {
+    for (const f of childFolders(lib.folders, path[i].id)) if (f.id !== path[i + 1]?.id && !folderIds.includes(f.id)) folderIds.push(f.id)
+    for (const img of imagesIn(lib.images, path[i].id)) imageIds.add(img.assetId)
+  }
+  imageIds.delete(entry.assetId)
+  return { folderIds, imageIds: [...imageIds] }
+}
+
+/** The names of the folders a plan draws from, kept with its session so History finds it after renames. */
+export function pickedFolderNames(lib: Lib, plan: { boardIds?: string[]; folderIds?: string[]; imageIds?: string[] }): string[] {
+  const single = new Set(plan.imageIds ?? [])
+  const ids = new Set([...planFolderIds(plan), ...lib.images.flatMap((i) => (i.folderId && single.has(i.assetId) ? [i.folderId] : []))])
+  return [...ids].map((id) => lib.folders.find((f) => f.id === id)?.name).filter((n): n is string => !!n)
 }
 
 // ---------------------------------------------------------------------------

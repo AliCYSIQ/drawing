@@ -10,14 +10,18 @@ import {
   deleteSummary,
   importScan,
   itemKey,
+  knownPicks,
   moveItems,
   parseItemKey,
+  pickedFolderNames,
   planFolderIds,
   poolFor,
   renameItem,
   rescanFolder,
   sortItems,
   tidyAssets,
+  toggleFolder,
+  toggleImage,
   type Item,
   type Lib
 } from '@renderer/lib/library'
@@ -355,5 +359,41 @@ describe('tidying stored files after a restart', () => {
     expect(t.data.assets.map((a) => a.id)).toEqual(['used', 'drawn'])
     expect(t.inUse.sort()).toEqual(['/s/drawn.jpg', '/s/used.jpg'])
     expect(t.dropped).toBe(1)
+  })
+})
+
+describe('picking single images', () => {
+  const assets = [asset('a-p1'), asset('a-p2'), asset('a-h1'), asset('a-top')]
+  // lib(), with a second image in Human.
+  const two = (): Lib => ({ ...lib(), images: [...lib().images, entry('p2', 'human')] })
+  const none = { folderIds: [], imageIds: [] }
+  const ids = (l: Lib, p: { folderIds: string[]; imageIds: string[] }) => poolFor(l, assets, p.folderIds, p.imageIds).map((r) => r.id).sort()
+  const at = (l: Lib, id: string) => l.images.find((i) => i.id === id)!
+
+  it('picks and lets go of one image, also one at the top level', () => {
+    const one = toggleImage(two(), none, at(two(), 'top'))
+    expect(ids(two(), one)).toEqual(['a-top'])
+    expect(toggleImage(two(), one, at(two(), 'top'))).toEqual(none)
+  })
+
+  it('letting go of an image of a picked folder keeps the rest, sub-folders included', () => {
+    const out = toggleImage(two(), { folderIds: ['human'], imageIds: [] }, at(two(), 'p1'))
+    expect(out).toEqual({ folderIds: ['hands'], imageIds: ['a-p2'] })
+    expect(ids(two(), out)).toEqual(['a-h1', 'a-p2'])
+  })
+
+  it('also when the picked folder is further up', () => {
+    const out = toggleImage(two(), { folderIds: ['human'], imageIds: [] }, at(two(), 'h1'))
+    expect(ids(two(), out)).toEqual(['a-p1', 'a-p2'])
+  })
+
+  it('picking a folder takes over the images picked inside it, and an image counts once', () => {
+    expect(toggleFolder(two(), { folderIds: ['hands'], imageIds: ['a-p1', 'a-top'] }, 'human')).toEqual({ folderIds: ['human'], imageIds: ['a-top'] })
+    expect(ids(two(), { folderIds: ['human'], imageIds: ['a-p1'] })).toEqual(['a-h1', 'a-p1', 'a-p2'])
+  })
+
+  it('forgets what left the library, and names the folders for History', () => {
+    expect(knownPicks(two(), { folderIds: ['human', 'gone'], imageIds: ['a-p1', 'a-gone'] })).toEqual({ folderIds: ['human'], imageIds: ['a-p1'] })
+    expect(pickedFolderNames(two(), { folderIds: ['animals'], imageIds: ['a-h1'] })).toEqual(['Animals', 'Hands'])
   })
 })

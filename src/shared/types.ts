@@ -203,6 +203,8 @@ export interface SessionPlan {
   boardIds: string[]
   /** Library folders: every image inside them, sub-folders included. */
   folderIds?: string[]
+  /** Single images picked besides the folders (asset ids, like a pose's imageId). */
+  imageIds?: string[]
   /** The skill this session practices; none = not tagged. Review can change it afterwards. */
   skillId?: string
   mode: SessionMode
@@ -347,6 +349,8 @@ export interface Challenge {
   boardIds: string[]
   /** Whole library folders, like a session plan's. */
   folderIds?: string[]
+  /** Single images, like a session plan's. */
+  imageIds?: string[]
   /** Every level's session counts toward this skill. */
   skillId?: string
   levels: Level[]
