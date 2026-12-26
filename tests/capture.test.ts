@@ -27,6 +27,29 @@ describe('finding the chosen window again', () => {
     expect(findWindow(reused, { title: 'Sketch 12.clip - CLIP STUDIO PAINT EX', hint: 'window:100:0' })).toMatchObject({ error: 'gone' })
   })
 
+  it('a window that only mentions the app is not the app: a chat about Moko while Moko is minimized', () => {
+    const chosen = { title: '• Untitled 2 — Moko 1.0.1', hint: 'window:7:0' }
+    const chat = { id: 'window:8:0', name: 'Moko app testing and UX review — Claude' }
+    expect(findWindow([...open, chat], chosen)).toEqual({ error: 'gone', candidates: [] })
+    // Same document name in another app: not it either.
+    expect(findWindow([...open, { id: 'window:9:0', name: 'Untitled - Paint' }], chosen)).toEqual({ error: 'gone', candidates: [] })
+    // Moko back (another version, another drawing, or nothing open): found.
+    for (const name of ['Portrait of a long named friend.moko — Moko 1.0.2', 'Moko 1.0.1']) {
+      expect(findWindow([...open, chat, { id: 'window:10:0', name }], chosen)).toEqual({ id: 'window:10:0', title: name })
+    }
+  })
+
+  it('a long drawing name does not hide its own app after a restart', () => {
+    const chosen = { title: 'Portrait of a long named friend.clip - CLIP STUDIO PAINT EX', hint: 'window:7:0' }
+    expect(findWindow(open, chosen)).toEqual({ id: 'window:100:0', title: open[0].name })
+  })
+
+  it('a title that names no app still needs half of its words', () => {
+    const chosen = { title: 'hands.psd @ 100% (Layer 1, RGB/8)' }
+    expect(findWindow([{ id: 'window:1:0', name: 'feet.psd @ 50% (Layer 2, RGB/8)' }], chosen)).toMatchObject({ id: 'window:1:0' })
+    expect(findWindow([{ id: 'window:1:0', name: 'Layer tips' }], chosen)).toMatchObject({ error: 'gone' })
+  })
+
   it('two windows that look alike: asks instead of guessing', () => {
     const two = [
       { id: 'window:1:0', name: 'A.clip - CLIP STUDIO PAINT EX' },
