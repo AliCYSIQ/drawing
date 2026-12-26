@@ -140,8 +140,9 @@ export function Stage({
       {path && zoom.zoomed && !float.on && <ZoomBadge scale={zoom.view.scale} onReset={resetZoom} />}
       {float.on && <FloatBar />}
       {children && (
-        <div className="reveal absolute inset-x-0 bottom-0 flex justify-center pb-4 pt-10">
-          <div className="flex items-center gap-0.5 rounded-lg bg-surface/95 p-1 shadow-[0_6px_24px_rgba(0,0,0,0.35)] ring-1 ring-line">
+        <div className={`reveal absolute inset-x-0 bottom-0 flex justify-center pt-10 ${float.on ? 'px-1.5 pb-2' : 'pb-4'}`}>
+          {/* The floating window is often narrower than its buttons: they go on a second line instead of being cut off. */}
+          <div className={`flex items-center gap-0.5 ${float.on ? 'flex-wrap justify-center' : ''} rounded-lg bg-surface/95 p-1 shadow-[0_6px_24px_rgba(0,0,0,0.35)] ring-1 ring-line`}>
             {children}
           </div>
         </div>

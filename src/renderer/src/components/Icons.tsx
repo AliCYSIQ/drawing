@@ -57,12 +57,12 @@ export const Grey = (p: IconProps) => (
     <path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none" />
   </Icon>
 )
-/** Values: a circle in a few flat steps of grey. */
+/** Values: a few flat steps from light to dark (Greyscale is the half circle). */
 export const Values = (p: IconProps) => (
   <Icon {...p}>
-    <circle cx="12" cy="12" r="8" />
-    <path d="M12 4v16M12 4a8 8 0 0 1 0 16z" fill="currentColor" />
-    <path d="M12 12h8" />
+    <rect x="4" y="5" width="16" height="14" rx="1.5" />
+    <path d="M9.33 5h5.34v14H9.33z" fill="currentColor" fillOpacity={0.4} stroke="none" />
+    <path d="M14.67 5H18.5A1.5 1.5 0 0 1 20 6.5v11a1.5 1.5 0 0 1-1.5 1.5h-3.83z" fill="currentColor" stroke="none" />
   </Icon>
 )
 export const Grid = (p: IconProps) => (
