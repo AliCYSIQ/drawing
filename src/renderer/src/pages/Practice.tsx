@@ -464,7 +464,7 @@ function TimelapseHint({ what }: { what: string }) {
   const go = useApp((s) => s.go)
   return (
     <>
-      {what} Watch it in Review and History. How often and how big:{' '}
+      {what} Watch it in Review and History.{' '}
       <button
         type="button"
         className="text-blue hover:underline"
@@ -474,9 +474,8 @@ function TimelapseHint({ what }: { what: string }) {
           go({ name: 'settings' })
         }}
       >
-        Settings
+        Picture rate and size…
       </button>
-      .
     </>
   )
 }
