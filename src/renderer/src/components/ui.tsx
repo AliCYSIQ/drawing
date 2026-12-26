@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import { useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 
 type Tone = 'primary' | 'quiet' | 'ghost' | 'danger'
 
@@ -131,6 +131,15 @@ export function NumberField({
   label: string
   className?: string
 }) {
+  // What is being typed. It may pass through numbers that are too small ("3" on
+  // the way to "30") or be empty; those wait, and are put right on leaving.
+  const [draft, setDraft] = useState<string | null>(null)
+  const clamp = (n: number) => Math.min(max, Math.max(min, Math.round(n)))
+  const finish = () => {
+    if (draft === null) return
+    setDraft(null)
+    if (draft.trim() !== '' && Number.isFinite(Number(draft))) onChange(clamp(Number(draft)))
+  }
   return (
     <span className={`inline-flex h-9 items-center rounded-md bg-surface ring-1 ring-line focus-within:ring-blue ${className}`}>
       <input
@@ -138,11 +147,15 @@ export function NumberField({
         type="number"
         min={min}
         max={max}
-        value={Number.isFinite(value) ? value : ''}
+        value={draft ?? (Number.isFinite(value) ? value : '')}
+        onFocus={(e) => e.currentTarget.select()}
         onChange={(e) => {
-          const n = Math.round(Number(e.target.value))
-          if (Number.isFinite(n)) onChange(Math.min(max, Math.max(min, n)))
+          setDraft(e.target.value)
+          const n = Number(e.target.value)
+          if (e.target.value.trim() !== '' && Number.isInteger(n) && n === clamp(n)) onChange(n)
         }}
+        onBlur={finish}
+        onKeyDown={(e) => e.key === 'Enter' && finish()}
         className="tnum h-full w-16 bg-transparent px-2.5 text-ink outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
       />
       {suffix && <span className="pr-2.5 text-muted">{suffix}</span>}
