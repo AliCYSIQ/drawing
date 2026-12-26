@@ -453,6 +453,29 @@ const EVERY: { value: string; label: string }[] = [
   ...[0.5, 1, 2, 5, 10].map((n) => ({ value: String(n), label: n === 1 ? '1 second' : `${n} seconds` }))
 ]
 
+/**
+ * The switch itself: on Practice, next to the canvas capture it shares its
+ * window with, and in Settings. It is one setting, so both always agree.
+ */
+export function TimelapseSwitch({ hint }: { hint?: React.ReactNode }) {
+  const settings = useApp((s) => s.settings)
+  const updateSettings = useApp((s) => s.updateSettings)
+  const setup: TimelapseSettings = { ...DEFAULT_TIMELAPSE, ...settings.timelapse }
+  return (
+    <div className="grid gap-2">
+      <Toggle checked={setup.on} onChange={(on) => updateSettings({ timelapse: { ...setup, on } })} label="Record a timelapse while I draw" hint={hint} />
+      {setup.on && !settings.captureWindow && (
+        <p role="status" className="text-[12.5px] text-red">
+          Nothing is recorded yet: choose your drawing app’s window first{settings.captureRegion ? ' (a fixed screen area can’t be recorded)' : ''}.
+        </p>
+      )}
+    </div>
+  )
+}
+
+/** Whether a session records a timelapse, as things are set now. */
+export const useTimelapseOn = () => useApp((s) => !!s.settings.timelapse?.on && !!s.settings.captureWindow)
+
 /** Settings: on or off, how often, how big. */
 export function TimelapseSetup() {
   const settings = useApp((s) => s.settings)
@@ -461,17 +484,7 @@ export function TimelapseSetup() {
   const set = (patch: Partial<TimelapseSettings>) => updateSettings({ timelapse: { ...setup, ...patch } })
   return (
     <div className="grid gap-3">
-      <Toggle
-        checked={setup.on}
-        onChange={(on) => set({ on })}
-        label="Record a timelapse while I draw"
-        hint="Each pose gets its own video. Pauses, rests and moments where nothing changes are left out."
-      />
-      {setup.on && !settings.captureWindow && (
-        <p role="status" className="text-[12.5px] text-red">
-          Nothing is recorded yet: choose your drawing app’s window under Canvas capture first{settings.captureRegion ? ' (a fixed screen area can’t be recorded)' : ''}.
-        </p>
-      )}
+      <TimelapseSwitch hint="Each pose gets its own video. Pauses, rests and moments where nothing changes are left out." />
       {setup.on && (
         <>
           <label className="flex items-center gap-3 text-muted">

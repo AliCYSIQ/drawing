@@ -3,6 +3,7 @@ import type { CaptureResult } from '@shared/capture'
 import { CapturePreview } from '../components/Capture'
 import { Link, Pause, Play, Stop } from '../components/Icons'
 import { fileName } from '../components/LinkedFiles'
+import { useTimelapseOn } from '../components/Timelapse'
 import { Button } from '../components/ui'
 import { freeElapsed, freePaused } from '../lib/freeEngine'
 import { captureNow, captureTargetOf, useApp } from '../store'
@@ -21,6 +22,7 @@ export function FreeSession() {
   const skill = useApp((s) => s.skills.find((k) => k.id === s.free?.skillId)?.name)
   // A boolean, not the target object: a new object on every read would redraw forever.
   const target = useApp((s) => !!captureTargetOf(s.settings))
+  const filming = useTimelapseOn()
   const [now, setNow] = useState(() => Date.now())
   const [shot, setShot] = useState<CaptureResult | null>(null)
   // Each try is its own file, so a retake never races the one it replaces.
@@ -69,6 +71,7 @@ export function FreeSession() {
       <div className="text-muted">
         Free drawing{skill ? ` · ${skill}` : ''}
         {free.capture ? (target ? ' · the canvas is captured when you end' : ' · no window chosen for the capture') : ''}
+        {filming ? ' · timelapse on' : ''}
       </div>
       <div className={`tnum text-[88px] font-semibold leading-none tracking-[-0.03em] ${paused ? 'text-muted' : 'text-ink'}`} aria-label="Drawing time" role="timer">
         {clock(ms)}

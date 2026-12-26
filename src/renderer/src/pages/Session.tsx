@@ -4,6 +4,7 @@ import { ProgressLine } from '../components/ProgressLine'
 import { Stage } from '../components/Stage'
 import { IconButton } from '../components/ui'
 import { ReferenceToolButtons } from '../components/ReferenceTools'
+import { useTimelapseOn } from '../components/Timelapse'
 import {
   back,
   restart,
@@ -25,6 +26,7 @@ export function Session() {
   const timerDisplay = useApp((s) => s.settings.timerDisplay)
   const float = useApp((s) => s.float)
   const setFloat = useApp((s) => s.setFloat)
+  const filming = useTimelapseOn()
   const [now, setNow] = useState(() => Date.now())
   const [flip, setFlip] = useState(false)
   const [grey, setGrey] = useState(false)
@@ -183,6 +185,7 @@ export function Session() {
           {!float.on && (
             <div className="pointer-events-none absolute left-4 top-3 text-muted">
               {resting ? 'Rest' : `Pose ${e.index + 1} of ${e.slots.length}`}
+              {filming && ' · timelapse on'}
             </div>
           )}
           <ProgressLine carried={e.carried} phaseStart={e.phaseStart} paused={e.paused} durationMs={duration} urgent={urgent} />

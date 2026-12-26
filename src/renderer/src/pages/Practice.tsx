@@ -20,6 +20,7 @@ import { lastResumable } from '../lib/resume'
 import { dueRevisits, upcomingRevisits } from '../lib/referenceHistory'
 import { thumbUrl } from '@shared/api'
 import { LinkedFiles } from '../components/LinkedFiles'
+import { TimelapseSwitch } from '../components/Timelapse'
 import { availablePool, captureTargetOf, initialPlan, uid, useApp } from '../store'
 
 const TIMES = [30, 60, 120, 300, 600]
@@ -278,7 +279,8 @@ function ReferenceSetup() {
                 label="Capture my canvas"
                 hint="Grabs the window you choose (Clip Studio, or any other) at the end of each pose, for review."
               />
-              {plan.capture && <CaptureSetup />}
+              <TimelapseSwitch hint={<TimelapseHint what="Each pose becomes a short video of you drawing it." />} />
+              {(plan.capture || settings.timelapse?.on) && <CaptureSetup />}
             </div>
           </Field>
 
@@ -435,7 +437,8 @@ function FreeSetup() {
                 label="Capture my canvas at the end"
                 hint="Grabs the window you choose once, when you end; you see it before it is kept with the session."
               />
-              {capture && <CaptureSetup />}
+              <TimelapseSwitch hint={<TimelapseHint what="The session becomes a short video of you drawing." />} />
+              {(capture || settings.timelapse?.on) && <CaptureSetup />}
             </div>
           </Field>
           <Field label="File" hint="Optional. The file you will draw in, so the session can open it later. You can link one afterwards too.">
@@ -454,6 +457,26 @@ function FreeSetup() {
         </div>
       </aside>
     </div>
+  )
+}
+
+function TimelapseHint({ what }: { what: string }) {
+  const go = useApp((s) => s.go)
+  return (
+    <>
+      {what} Watch it in Review and History.{' '}
+      <button
+        type="button"
+        className="text-blue hover:underline"
+        onClick={(e) => {
+          // The hint is part of the switch's label; the link must not flip the switch.
+          e.preventDefault()
+          go({ name: 'settings' })
+        }}
+      >
+        Picture rate and size…
+      </button>
+    </>
   )
 }
 
