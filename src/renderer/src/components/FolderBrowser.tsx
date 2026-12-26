@@ -466,16 +466,16 @@ export function FolderBrowser({
         {selected.length > 0 && (
           <div role="toolbar" aria-label="Selection" className="ml-auto flex h-9 items-center gap-1 rounded-md bg-raised px-1 ring-1 ring-line">
             <span className="px-2 font-semibold text-ink">{selected.length} selected</span>
-            <Button tone="ghost" className="h-8 text-blue" onClick={() => practiceItems(selectedItems)}>
-              <Play size={14} /> Practice
+            <Button tone="ghost" className="!h-8 !text-blue" onClick={() => practiceItems(selectedItems)}>
+              <Play size={14} /> Practice selected
             </Button>
-            <Button tone="ghost" className="h-8" onClick={() => setDialog({ op: 'move', items: selectedItems })}>
+            <Button tone="ghost" className="!h-8" onClick={() => setDialog({ op: 'move', items: selectedItems })}>
               <Move size={15} /> Move to…
             </Button>
-            <Button tone="ghost" className="h-8" onClick={() => setDialog({ op: 'copy', items: selectedItems })}>
+            <Button tone="ghost" className="!h-8" onClick={() => setDialog({ op: 'copy', items: selectedItems })}>
               <Copy size={15} /> Copy to…
             </Button>
-            <Button tone="danger" className="h-8" onClick={() => remove(selectedItems)}>
+            <Button tone="danger" className="!h-8" onClick={() => remove(selectedItems)}>
               <Trash size={15} /> Delete
             </Button>
             <button type="button" aria-label="Clear selection (Esc)" title="Clear selection (Esc)" onClick={() => setSelected([])} className="flex h-8 w-8 items-center justify-center rounded-md text-muted hover:bg-line hover:text-ink">
