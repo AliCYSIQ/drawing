@@ -2,6 +2,15 @@
 
 Why the app works the way it does. Newest first.
 
+## 2026-12-26: found by using the app next to Moko
+
+- **The chosen window is found again by its app, not by any shared word.** With Moko minimized, a chat window titled “Moko app testing … — Claude” was captured as the canvas and saved as the chosen window. The app's name (after the last dash of the title) now has to be the same. An app that puts its name first in the title is only found while it stays open; after that the app asks, which is better than a picture of the wrong window.
+- **An empty picture is asked for again.** While any window doesn't answer Windows' capture (an overlay that just appeared), every window behind it comes back empty, after up to 5 seconds. The capture tries three times, the window chooser lists windows without a preview too, and a failed capture is in the log.
+- **Timelapse is switched on Practice too,** next to the canvas capture, because they share one window and it is a choice made per session. How often and how big stays in Settings: that is set once. Sessions say “timelapse on”.
+- **Get ready first** is an option for timed sessions, off by default. The reference is hidden during it, so nobody studies the first pose longer than the others.
+- **Selecting in the library never moves the pictures.** The selection's buttons take the place of the folder's.
+- **Names a website made up are hidden,** not changed: search still finds them, and a rename shows.
+
 ## 2026-12-25: timelapse, step 4 (the whole session)
 
 - **All drawings of a session in one video,** each with its own reference. Opened from History it is the default; from a pose in Review it is that pose. “One drawing” takes the one on screen.
