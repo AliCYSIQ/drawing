@@ -465,13 +465,13 @@ export function FolderBrowser({
                 <Play size={14} /> Practice
               </Button>
             )}
-            <Button tone="ghost" className="h-8" onClick={() => setDialog({ op: 'move', items: selectedItems })}>
+            <Button tone="ghost" className="!h-8" onClick={() => setDialog({ op: 'move', items: selectedItems })}>
               <Move size={15} /> Move to…
             </Button>
-            <Button tone="ghost" className="h-8" onClick={() => setDialog({ op: 'copy', items: selectedItems })}>
+            <Button tone="ghost" className="!h-8" onClick={() => setDialog({ op: 'copy', items: selectedItems })}>
               <Copy size={15} /> Copy to…
             </Button>
-            <Button tone="danger" className="h-8" onClick={() => remove(selectedItems)}>
+            <Button tone="danger" className="!h-8" onClick={() => remove(selectedItems)}>
               <Trash size={15} /> Delete
             </Button>
             <button type="button" aria-label="Clear selection (Esc)" title="Clear selection (Esc)" onClick={() => setSelected([])} className="flex h-8 w-8 items-center justify-center rounded-md text-muted hover:bg-line hover:text-ink">
