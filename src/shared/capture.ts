@@ -4,8 +4,8 @@
 // Electron lists open windows with a source id that holds the window's
 // handle. A handle is only good while that window is open, so it is kept
 // as a hint, never as the identity: the identity is the window's title, and
-// a window is found again by its title words when the hint is gone (after
-// the app it belongs to was restarted). When that can't tell windows apart,
+// a window is found again by its app's name and title words when the hint is
+// gone (after the app it belongs to was restarted). When that can't tell windows apart,
 // the capture says so and asks you to pick, instead of guessing.
 
 import type { CutHow } from './canvas'
@@ -84,14 +84,28 @@ function shared(a: string, b: string): number {
   return [...new Set(words(a))].filter((w) => bw.has(w)).length
 }
 
+/**
+ * The app's name in a title, as words: what follows the last dash or bar
+ * ("Untitled 2 — Moko 1.0.1" → moko). `whole`: a title without one counts as
+ * a name itself (an app with nothing open is often just "Moko 1.0.1").
+ */
+function appWords(title: string, whole: boolean): string[] {
+  const parts = title.split(/\s[-–—|]\s/)
+  if (parts.length < 2 && !whole) return []
+  return [...new Set(words(parts[parts.length - 1]))].sort()
+}
+
 export type WindowMatch = { id: string; title: string } | { error: 'gone' | 'ambiguous'; candidates: string[] }
 
 /**
  * Find the chosen window among the open ones.
  * 1. The hint, if that window is still open and its title still looks like it.
  * 2. The one window with the very same title.
- * 3. The one window sharing the most title words (at least half of them);
- *    a tie means two windows look alike, so nothing is picked.
+ * 3. The one window of the same app that shares the most title words. The app
+ *    has to be the same: another window that only mentions it (a chat about
+ *    Moko) is not your canvas. A title that names no app needs at least half
+ *    of its words in the other one.
+ * A tie means two windows look alike, so nothing is picked.
  */
 export function findWindow(open: { id: string; name: string }[], chosen: CaptureWindow): WindowMatch {
   const want = words(chosen.title)
@@ -102,8 +116,12 @@ export function findWindow(open: { id: string; name: string }[], chosen: Capture
   const exact = open.filter((w) => w.name === chosen.title)
   if (exact.length === 1) return { id: exact[0].id, title: exact[0].name }
   if (exact.length > 1) return { error: 'ambiguous', candidates: exact.map((w) => w.name) }
-  const need = Math.max(1, Math.ceil(want.length / 2))
-  const scored = open.map((w) => ({ w, score: shared(w.name, chosen.title) })).filter((x) => x.score >= need)
+  const app = appWords(chosen.title, false).join(' ')
+  const need = app ? 1 : Math.max(1, Math.ceil(want.length / 2))
+  const scored = open
+    .filter((w) => !app || appWords(w.name, true).join(' ') === app)
+    .map((w) => ({ w, score: shared(w.name, chosen.title) }))
+    .filter((x) => x.score >= need)
   if (!scored.length) return { error: 'gone', candidates: [] }
   const best = Math.max(...scored.map((x) => x.score))
   const top = scored.filter((x) => x.score === best)
