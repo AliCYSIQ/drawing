@@ -66,8 +66,8 @@ export interface CaptureResult {
 export interface WindowChoice {
   id: string
   title: string
-  /** Small picture of it (data URL). */
-  thumbnail: string
+  /** Small picture of it (data URL); none when Windows gave none just now. */
+  thumbnail?: string
   /** The app's icon (data URL), when Windows gives one. */
   icon?: string
 }
