@@ -227,7 +227,7 @@ function ReferenceSetup() {
                 <span className="text-muted">or</span>
                 <NumberField
                   label={plan.mode === 'memory' ? 'Number of references' : 'Number of poses'}
-                  value={plan.count}
+                  value={plan.count || NaN}
                   min={0}
                   max={500}
                   onChange={(count) => setPlan({ count })}
