@@ -47,7 +47,7 @@ A Windows desktop app for timed reference drawing, drawing from memory, review, 
 - **Linked files:** link the file you drew in (a Clip Studio file, say) to a session, in Review or when starting free drawing, and open it from there later. Only a link: the file is never changed or moved; programs and scripts are never opened from a link.
   - Ending early, or closing the app, saves the session as "stopped early" with the time you drew. A challenge level counts as done only when it is finished.
 - **Zoom:** every image zooms the same way (sessions, the image viewer, challenges, review, memory mode): scroll to zoom, drag to move, double-click (or Fit) to see it whole.
-- **Timelapse** (off until you turn it on in Settings): records the window of your drawing app while you draw, one video per pose, without pauses. Watch a pose or the whole session in Review and History, with the reference beside it, in a corner or left out, then copy the video or save it.
+- **Timelapse** (off until you turn it on, on Practice under Options or in Settings): records the window of your drawing app while you draw, one video per pose, without pauses. Watch a pose or the whole session in Review and History, with the reference beside it, in a corner or left out, then copy the video or save it.
 - **Review:** each reference again, next to your drawing: a canvas capture, a photo of that drawing, or a photo of the whole page.
   - Side by side or overlay; every pane zooms (scroll) and moves (drag).
   - Each drawing image is a tab: hover for × to remove it (it asks first, and can be undone), double-click (or F2) to rename it.

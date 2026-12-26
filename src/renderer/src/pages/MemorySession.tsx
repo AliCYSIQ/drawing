@@ -6,6 +6,7 @@ import { Compare, drawingSources, type DrawingSource } from '../components/Compa
 import { ProgressLine } from '../components/ProgressLine'
 import { Stage } from '../components/Stage'
 import { ReferenceToolButtons } from '../components/ReferenceTools'
+import { useTimelapseOn } from '../components/Timelapse'
 import { Button, IconButton } from '../components/ui'
 import {
   canTryAgain,
@@ -34,6 +35,7 @@ export function MemorySession() {
   const run = useApp((s) => s.run)
   const timerDisplay = useApp((s) => s.settings.timerDisplay)
   const float = useApp((s) => s.float)
+  const filming = useTimelapseOn()
   const setFloat = useApp((s) => s.setFloat)
   const [now, setNow] = useState(() => Date.now())
   const [peekHidden, setPeekHidden] = useState(false)
@@ -222,7 +224,7 @@ export function MemorySession() {
               <div className="rounded-md bg-surface px-4 py-2 text-[15px] ring-1 ring-line">Paused. Press space to go on.</div>
             </div>
           )}
-          {!float.on && <div className="pointer-events-none absolute left-4 top-3 text-muted">{label}</div>}
+          {!float.on && <div className="pointer-events-none absolute left-4 top-3 text-muted">{label}{filming && ' · timelapse on'}</div>}
           {studying && showClock && (
             <div
               className={`tnum pointer-events-none absolute bottom-3 right-4 font-semibold leading-none tracking-[-0.03em] drop-shadow-[0_1px_8px_rgba(0,0,0,0.45)] ${
