@@ -13,12 +13,15 @@ export interface Slot {
   restAfter?: number
 }
 
-export type Phase = 'pose' | 'rest' | 'done'
+/** 'ready' is the time to get to your drawing app before the first pose; it isn't drawing time. */
+export type Phase = 'ready' | 'pose' | 'rest' | 'done'
 
 export interface EngineState {
   slots: Slot[]
   /** Rest between poses in seconds; 0 = none. */
   restSeconds: number
+  /** Time to get ready before the first pose, in seconds; 0 = none. */
+  readySeconds: number
   index: number
   phase: Phase
   /** When the running part of the current phase started. */
@@ -41,12 +44,13 @@ export interface Step {
   events: EngineEvent[]
 }
 
-export function createEngine(slots: Slot[], restSeconds: number, now: number): EngineState {
+export function createEngine(slots: Slot[], restSeconds: number, now: number, readySeconds = 0): EngineState {
   return {
     slots,
     restSeconds,
+    readySeconds,
     index: 0,
-    phase: slots.length ? 'pose' : 'done',
+    phase: !slots.length ? 'done' : readySeconds > 0 ? 'ready' : 'pose',
     phaseStart: now,
     carried: 0,
     paused: false,
@@ -59,6 +63,7 @@ export function createEngine(slots: Slot[], restSeconds: number, now: number): E
 export function phaseDuration(s: EngineState): number {
   if (s.phase === 'pose') return s.slots[s.index].seconds * 1000
   if (s.phase === 'rest') return restAfter(s) * 1000
+  if (s.phase === 'ready') return s.readySeconds * 1000
   return 0
 }
 
@@ -187,7 +192,9 @@ function restAfter(s: EngineState): number {
   return s.slots[s.index]?.restAfter ?? s.restSeconds
 }
 
+/** The pose after a rest, or the first one after getting ready. */
 function afterRest(s: EngineState): EngineState {
+  if (s.phase === 'ready') return { ...s, phase: 'pose' }
   return { ...s, phase: 'pose', index: s.index + 1 }
 }
 

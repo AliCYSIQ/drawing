@@ -256,6 +256,17 @@ function ReferenceSetup() {
                     : 'No favorites in these folders yet: star images in the Library.'
                 }
               />
+              {(plan.mode === 'classic' || plan.mode === 'class') && (
+                <div className="flex flex-wrap items-center gap-3">
+                  <Toggle
+                    checked={!!plan.ready}
+                    onChange={(on) => setPlan({ ready: on ? 5 : 0 })}
+                    label="Get ready first"
+                    hint="A countdown before the first pose, to go to your drawing app and place the floating window."
+                  />
+                  {!!plan.ready && <NumberField label="Seconds to get ready" value={plan.ready} min={1} max={60} suffix="s" onChange={(ready) => setPlan({ ready })} />}
+                </div>
+              )}
               <div className={`flex flex-wrap items-center gap-3 ${plan.mode === 'memory' ? 'hidden' : ''}`}>
                 <Toggle
                   checked={plan.rest.enabled}

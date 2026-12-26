@@ -221,6 +221,8 @@ export interface SessionPlan {
   rest: { enabled: boolean; seconds: number }
   /** Class mode: a longer break between blocks, in seconds; 0 = none. */
   blockRest?: number
+  /** Timed sessions: seconds to get ready before the first pose starts; none or 0 = it starts at once. */
+  ready?: number
   /** Images drawn in the last 7 days come after fresh ones. */
   freshFirst?: boolean
   /** Only images marked as favorites. */
