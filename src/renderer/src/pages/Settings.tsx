@@ -200,7 +200,7 @@ export function Settings() {
           </div>
         </Field>
 
-        <Field label="Your data" hint="Boards, sessions, captures and Pinterest images are stored on this computer only.">
+        <Field label="Your data" hint="Your library, sessions, captures and Pinterest images are stored on this computer only.">
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => window.api.openDataFolder()}>Open data folder</Button>
             <Button

@@ -29,7 +29,7 @@ export function UpdatesField() {
     <div className="grid gap-3">
       <div className="flex flex-wrap items-center gap-3">
         <span className="text-ink">Version {info?.version ?? '…'}</span>
-        <span className={update.state === 'error' ? 'text-red' : 'text-muted'}>{text[update.state]}</span>
+        <span className={update.state === 'error' && !/^No published release/.test(update.error ?? '') ? 'text-red' : 'text-muted'}>{text[update.state]}</span>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {update.state === 'ready' ? (

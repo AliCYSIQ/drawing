@@ -119,7 +119,7 @@ export function FolderPicker({ value, onChange }: { value: { boardIds?: string[]
               </button>
             </span>
           )}
-          <span className="tnum px-1 text-[12.5px] text-muted">{total} different images in all</span>
+          <span className="tnum px-1 text-[12.5px] text-muted">{total === 1 ? '1 image' : `${total} different images`} in all</span>
           <button type="button" onClick={() => onChange({ folderIds: [], imageIds: [] })} className="px-1 text-[12.5px] text-muted hover:text-ink">
             Clear
           </button>
