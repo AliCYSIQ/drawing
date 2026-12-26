@@ -4,7 +4,7 @@ A Windows desktop app for timed reference drawing, drawing from memory, review, 
 
 ## Use it
 
-- **Install:** run `Drawing Practice Setup 0.6.0.exe` from the GitHub release (or build it with `npm run build:win`). The installer isn't signed, so Windows SmartScreen will warn once; choose "More info", then "Run anyway".
+- **Install:** run `Drawing Practice Setup 0.7.0.exe` from the GitHub release (or build it with `npm run build:win`). The installer isn't signed, so Windows SmartScreen will warn once; choose "More info", then "Run anyway".
 - **Updates:** from 0.2.5 on, the app updates itself from GitHub Releases. It downloads in the background and installs when you press Restart or close the app, never during a session. Settings → Updates can check now or turn it off.
 - **Library:** one tree of folders, like Windows Explorer. A folder can hold images, other folders, both, or nothing.
   - **Add** (one button): a folder from disk, single images, or a public Pinterest board link. You can also drag images in from your browser or Explorer, or paste one (Ctrl+V), into whatever folder is open.
