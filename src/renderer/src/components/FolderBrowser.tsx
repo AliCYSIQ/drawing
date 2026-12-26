@@ -33,6 +33,7 @@ import {
   moveItems,
   parseItemKey,
   renameItem,
+  shownName,
   sortItems,
   type Item,
   type SortKey,
@@ -87,7 +88,8 @@ export function FolderBrowser({
   folderId,
   results,
   empty,
-  actions
+  actions,
+  resultsTitle = 'Search results'
 }: {
   folderId?: string
   /** Search results to show instead of the folder (folders and images from anywhere). */
@@ -96,6 +98,8 @@ export function FolderBrowser({
   empty: React.ReactNode
   /** Buttons on the line with the folder path. */
   actions?: React.ReactNode
+  /** The heading over `results`. */
+  resultsTitle?: string
 }) {
   const library = useApp((s) => s.library)
   const { folders, images, favoriteImages } = library
@@ -440,9 +444,10 @@ export function FolderBrowser({
 
   return (
     <div className="relative">
-      <div className="mb-4 flex min-h-9 flex-wrap items-center gap-3">
+      {/* This line stays in view while you scroll. Selecting swaps its buttons, so the pictures below never move under the mouse. */}
+      <div className="sticky top-0 z-20 -mx-2 mb-2 flex min-h-13 flex-wrap items-center gap-3 bg-bg px-2 py-2">
         {results ? (
-          <h2 className="text-[15px] font-semibold text-ink">Search results</h2>
+          <h2 className="text-[15px] font-semibold text-ink">{resultsTitle}</h2>
         ) : (
           <FolderTrail folderId={folderId} onOpen={(id) => go({ name: 'library', folderId: id })} dropProps={dropProps} />
         )}
@@ -451,32 +456,30 @@ export function FolderBrowser({
             Paste {clipboard.items.length === 1 ? `“${nameOf(clipboard.items[0])}”` : `${clipboard.items.length} items`} here
           </Button>
         )}
-        {actions && <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div>}
-      </div>
-
-      {selected.length > 0 && (
-        <div role="toolbar" aria-label="Selection" className="sticky top-0 z-20 mb-4 flex flex-wrap items-center gap-1 rounded-lg bg-raised px-2 py-1.5 shadow-[0_6px_20px_rgba(0,0,0,0.25)] ring-1 ring-line">
-          <span className="px-2 font-semibold text-ink">{selected.length} selected</span>
-          {pickFolders.length > 0 && pickFolders.length === selectedItems.length && (
-            <Button tone="ghost" onClick={() => practiceFolders(pickFolders)}>
-              <Play size={14} /> Practice
+        {selected.length === 0 && actions && <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div>}
+        {selected.length > 0 && (
+          <div role="toolbar" aria-label="Selection" className="ml-auto flex h-9 items-center gap-1 rounded-md bg-raised px-1 ring-1 ring-line">
+            <span className="px-2 font-semibold text-ink">{selected.length} selected</span>
+            {pickFolders.length > 0 && pickFolders.length === selectedItems.length && (
+              <Button tone="ghost" className="h-8" onClick={() => practiceFolders(pickFolders)}>
+                <Play size={14} /> Practice
+              </Button>
+            )}
+            <Button tone="ghost" className="!h-8" onClick={() => setDialog({ op: 'move', items: selectedItems })}>
+              <Move size={15} /> Move to…
             </Button>
-          )}
-          <Button tone="ghost" onClick={() => setDialog({ op: 'move', items: selectedItems })}>
-            <Move size={15} /> Move to…
-          </Button>
-          <Button tone="ghost" onClick={() => setDialog({ op: 'copy', items: selectedItems })}>
-            <Copy size={15} /> Copy to…
-          </Button>
-          <Button tone="danger" onClick={() => remove(selectedItems)}>
-            <Trash size={15} /> Delete
-          </Button>
-          <span className="ml-auto hidden text-[12.5px] text-muted lg:inline">Drag to a folder to move · Ctrl copies</span>
-          <button type="button" aria-label="Clear selection (Esc)" title="Clear selection (Esc)" onClick={() => setSelected([])} className="flex h-8 w-8 items-center justify-center rounded-md text-muted hover:bg-line hover:text-ink">
-            <Close size={15} />
-          </button>
-        </div>
-      )}
+            <Button tone="ghost" className="!h-8" onClick={() => setDialog({ op: 'copy', items: selectedItems })}>
+              <Copy size={15} /> Copy to…
+            </Button>
+            <Button tone="danger" className="!h-8" onClick={() => remove(selectedItems)}>
+              <Trash size={15} /> Delete
+            </Button>
+            <button type="button" aria-label="Clear selection (Esc)" title="Clear selection (Esc)" onClick={() => setSelected([])} className="flex h-8 w-8 items-center justify-center rounded-md text-muted hover:bg-line hover:text-ink">
+              <Close size={15} />
+            </button>
+          </div>
+        )}
+      </div>
 
       {!items.length ? (
         <div onContextMenu={backgroundMenu}>{empty}</div>
@@ -677,8 +680,8 @@ function ImageTile({ path, missing, favorite, ...t }: TileProps & { path?: strin
         {t.renaming ? (
           <RenameField value={t.name} onDone={t.onRename} label={`New name for ${t.name}`} />
         ) : (
-          <div className={`mt-1.5 truncate text-[12.5px] ${t.selected ? 'text-blue' : 'text-muted group-hover:text-ink'}`} title={t.name}>
-            {t.name}
+          <div className={`mt-1.5 truncate text-[12.5px] empty:hidden ${t.selected ? 'text-blue' : 'text-muted group-hover:text-ink'}`} title={t.name}>
+            {shownName(t.name)}
           </div>
         )}
         {t.where && <div className="truncate text-[12px] text-muted/80">In {t.where}</div>}

@@ -12,6 +12,7 @@ import {
   imagesBelow,
   imagesIn,
   searchLibrary,
+  shownName,
   assetMap
 } from '@renderer/lib/library'
 
@@ -81,5 +82,14 @@ describe('library folders', () => {
     expect(searchLibrary(lib, 'dynamic figures').folders.map((f) => f.id)).toEqual(['poses'])
     expect(searchLibrary(lib, 'hand 02').images.map((i) => i.id)).toEqual(['hand2'])
     expect(searchLibrary(lib, '  ')).toEqual({ folders: [], images: [] })
+  })
+})
+
+describe('names under pictures', () => {
+  it('hides names a website made up', () => {
+    for (const n of ['e1_AfqPShwwOOddUNATKy5CEpE9fwaj', 'd41d8cd98f00b204e9800998ecf8427e.jpg', '0b7f1c5e-6a2d-4c39-9f0e-2a4d1b8c7e55', '1234567890123456']) expect(shownName(n), n).toBe('')
+  })
+  it('keeps names people give', () => {
+    for (const n of ['hand', 'IMG_20251225_143000', 'hands-study-from-life-reference-2024', 'BeautifulHandsReferencePhoto2', 'warrior with an axe, back view 2', 'DSC_0123.jpg', 'صورة مرجعية']) expect(shownName(n), n).toBe(n)
   })
 })
