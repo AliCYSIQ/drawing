@@ -160,7 +160,7 @@ export function Session() {
         <>
           {resting && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-4 text-center">
-              <div className="text-muted">{ready ? 'Get ready' : 'Rest'}</div>
+              <div className="text-muted">{e.paused ? 'Paused. Press space to go on.' : ready ? 'Get ready' : 'Rest'}</div>
               <div className="tnum text-[64px] font-semibold leading-none tracking-[-0.03em]">{Math.ceil(shownMs / 1000)}</div>
               <div className="text-muted">
                 {ready
@@ -169,7 +169,7 @@ export function Session() {
               </div>
             </div>
           )}
-          {e.paused && (!resting || ready) && (
+          {e.paused && !resting && (
             <div className="absolute inset-0 flex items-center justify-center bg-bg/55">
               <div className="rounded-md bg-surface px-4 py-2 text-[15px] ring-1 ring-line">Paused. Press space to go on.</div>
             </div>
