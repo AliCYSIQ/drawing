@@ -211,15 +211,28 @@ function ReferenceSetup() {
           {plan.mode !== 'class' && (
             <Field
               label={plan.mode === 'memory' ? 'References' : 'Poses'}
-              hint={plan.count === 0 ? `Every image once (${pool.length}).` : '0 uses every image once.'}
+              hint={plan.count === 0 ? 'Every image once.' : undefined}
             >
-              <NumberField
-                label={plan.mode === 'memory' ? 'Number of references' : 'Number of poses'}
-                value={plan.count}
-                min={0}
-                max={500}
-                onChange={(count) => setPlan({ count })}
-              />
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  aria-pressed={plan.count === 0}
+                  onClick={() => setPlan({ count: 0 })}
+                  className={`tnum h-9 rounded-md px-3 text-[13px] ring-1 transition-colors ${
+                    plan.count === 0 ? 'bg-blue-soft text-blue ring-blue' : 'bg-surface text-ink ring-line hover:ring-muted'
+                  }`}
+                >
+                  All{pool.length ? ` ${pool.length}` : ''}
+                </button>
+                <span className="text-muted">or</span>
+                <NumberField
+                  label={plan.mode === 'memory' ? 'Number of references' : 'Number of poses'}
+                  value={plan.count}
+                  min={0}
+                  max={500}
+                  onChange={(count) => setPlan({ count })}
+                />
+              </div>
             </Field>
           )}
 
@@ -438,7 +451,7 @@ function FreeSetup() {
               {capture && <CaptureSetup />}
             </div>
           </Field>
-          <Field label="File" hint="Optional. The file you will draw in, so the session can open it later. You can link one afterwards too.">
+          <Field label="File">
             <LinkedFiles links={links} update={(fn) => setLinks(fn)} />
           </Field>
         </div>

@@ -118,7 +118,7 @@ test('Practice: an empty folder says so instead of opening; single images can be
   await image('pose-02').click()
   await expect(image('pose-02')).toBeChecked()
   await expect(image('pose-03')).not.toBeChecked()
-  await expect(page.getByText('1 different images in all')).toBeVisible()
+  await expect(page.getByText('1 image in all')).toBeVisible()
   // The whole folder, then without one of its images.
   await page.getByRole('button', { name: 'Pick this folder' }).click()
   await expect(image('pose-03')).toBeChecked()
