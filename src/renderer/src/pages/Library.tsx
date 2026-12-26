@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { SUGGESTED_TAGS, type Folder, type FolderInfo, type FoundFile, type LibraryImage, type PinterestImport, type PinterestProgress } from '@shared/types'
 import { useContextMenu, SEPARATOR, type MenuEntry } from '../components/ContextMenu'
 import { DeleteDialog, FolderBrowser, isDraggingItems, libraryPasteWins, practiceFolders } from '../components/FolderBrowser'
@@ -15,6 +15,7 @@ import {
   descendantIds,
   imagesIn,
   importScan,
+  renameItem,
   rescanFolder,
   searchLibrary,
   tagsInUse,
@@ -23,6 +24,14 @@ import {
 import { uid, useApp } from '../store'
 
 const label = (t: string) => t[0].toUpperCase() + t.slice(1)
+
+interface Search {
+  query: string
+  tag: string
+  favOnly: boolean
+}
+/** The search an image was opened from, until the Library shows again. */
+let keptSearch: Search | null = null
 
 export function cleanError(err: unknown): string {
   const msg = err instanceof Error ? err.message : String(err)
@@ -74,11 +83,22 @@ export function Library({ folderId: asked }: { folderId?: string }) {
   const sort = useApp((s) => s.settings.librarySort ?? 'name')
   const updateSettings = useApp((s) => s.updateSettings)
   const missingList = useApp((s) => s.missing)
-  const [query, setQuery] = useState('')
-  const [tag, setTag] = useState<string>('all')
-  const [favOnly, setFavOnly] = useState(false)
+  // Coming back from an image opened in a search shows that search again.
+  const [query, setQuery] = useState(() => keptSearch?.query ?? '')
+  const [tag, setTag] = useState<string>(() => keptSearch?.tag ?? 'all')
+  const [favOnly, setFavOnly] = useState(() => !!keptSearch?.favOnly)
+  const search = useRef<Search | null>(null)
+  search.current = query.trim() !== '' || tag !== 'all' || favOnly ? { query, tag, favOnly } : null
+  useEffect(() => {
+    keptSearch = null
+    return () => {
+      if (useApp.getState().view.name === 'viewer') keptSearch = search.current
+    }
+  }, [])
   const [pinterestOpen, setPinterestOpen] = useState(false)
   const [naming, setNaming] = useState<string | null>(null)
+  /** The new name being typed for the open folder. */
+  const [renaming, setRenaming] = useState<string | null>(null)
   const [sheet, setSheet] = useState<FolderInfo | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [dragOver, setDragOver] = useState(false)
@@ -391,6 +411,7 @@ export function Library({ folderId: asked }: { folderId?: string }) {
     if (!folder) return
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
     const entries: MenuEntry[] = [
+      { label: 'Rename folder', onClick: () => setRenaming(folder.name) },
       { label: folder.favorite ? 'Remove from favorites' : 'Add to favorites', icon: <Star size={14} filled={folder.favorite} />, onClick: () => updateFolder({ favorite: !folder.favorite }) },
       ...(folder.source?.kind === 'disk'
         ? [
@@ -428,7 +449,30 @@ export function Library({ folderId: asked }: { folderId?: string }) {
       <Button onClick={addMenu} disabled={!!busy} aria-haspopup="menu">
         <Plus size={15} /> Add
       </Button>
-      {naming === null ? (
+      {renaming !== null && folder ? (
+        <form
+          className="flex items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            setRenaming(null)
+            if (renaming.trim() && renaming.trim() !== folder.name) changeLibrary('rename', (l) => ({ ...l, ...renameItem(l, { type: 'folder', id: folder.id }, renaming) }))
+          }}
+        >
+          <input
+            autoFocus
+            aria-label={`New name for ${folder.name}`}
+            value={renaming}
+            onChange={(e) => setRenaming(e.target.value)}
+            onFocus={(e) => e.currentTarget.select()}
+            onKeyDown={(e) => e.key === 'Escape' && setRenaming(null)}
+            className="h-9 w-56 rounded-md bg-surface px-2.5 text-ink outline-none ring-1 ring-line focus:ring-blue"
+          />
+          <Button type="submit">Rename</Button>
+          <Button tone="ghost" onClick={() => setRenaming(null)}>
+            Cancel
+          </Button>
+        </form>
+      ) : naming === null ? (
         <Button tone="ghost" onClick={() => setNaming('')}>
           <FolderIcon size={15} /> New folder
         </Button>
@@ -564,6 +608,7 @@ export function Library({ folderId: asked }: { folderId?: string }) {
           <FolderBrowser
             folderId={folderId}
             results={results}
+            resultsTitle={favOnly && !query.trim() && tag === 'all' ? 'Favorites' : undefined}
             actions={actions}
             empty={
               searching ? (

@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, Close, Float, Flip, Grey, Star } from '../compon
 import { Stage } from '../components/Stage'
 import { IconButton } from '../components/ui'
 import { ReferenceToolButtons } from '../components/ReferenceTools'
-import { assetMap, imagesIn, sortItems, type SortKey } from '../lib/library'
+import { assetMap, imagesIn, shownName, sortItems, type SortKey } from '../lib/library'
 import { useApp } from '../store'
 import { attemptsByReference } from '../lib/referenceHistory'
 
@@ -73,8 +73,9 @@ export function Viewer({ entryId }: { entryId: string }) {
       overlay={
         !float.on && (
           <div className="pointer-events-none absolute left-4 top-3 text-muted">
-            {folder ? `${folder.name} · ` : ''}
-            {entry.name}, {index + 1} of {count}
+            {[folder?.name, shownName(entry.name)].filter(Boolean).join(' · ')}
+            {folder || shownName(entry.name) ? ', ' : ''}
+            {index + 1} of {count}
           </div>
         )
       }

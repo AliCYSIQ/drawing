@@ -759,3 +759,20 @@ export function tidyAssets(
 export function tagsInUse(folders: Folder[]): string[] {
   return [...new Set(folders.flatMap((f) => f.tags ?? []))].sort()
 }
+
+/**
+ * A name worth showing, or '' for one a website made up
+ * ("e1_AfqPShwwOOddUNATKy5CEpE9fwaj"): it only adds noise under a picture.
+ * Such names jump between capitals, small letters and digits all the time;
+ * words, even run together, don't.
+ */
+export function shownName(name: string): string {
+  if (/\s/.test(name.trim())) return name
+  const plain = name.replace(/\.[a-z0-9]{2,5}$/i, '').replace(/[^\p{L}\p{N}]/gu, '')
+  if (/^\d{12,}$/.test(plain)) return ''
+  if (plain.length < 20) return name
+  const kind = (c: string) => (/\d/.test(c) ? 'n' : c === c.toUpperCase() ? 'A' : 'a')
+  let jumps = 0
+  for (let i = 1; i < plain.length; i++) if (kind(plain[i]) !== kind(plain[i - 1])) jumps++
+  return jumps / plain.length > 0.35 ? '' : name
+}
