@@ -17,6 +17,22 @@ const slots = (secs: number[]): Slot[] =>
   secs.map((s, i) => ({ imageId: `i${i}`, imagePath: `p${i}`, seconds: s }))
 
 describe('session engine', () => {
+  it('get ready: counts down before the first pose, and is never drawing time', () => {
+    const start = createEngine(slots([30, 30]), 0, 0, 5)
+    expect(start.phase).toBe('ready')
+    expect(remaining(start, 2_000)).toBe(3_000)
+    const s = tick(start, 6_000).state
+    expect([s.phase, s.index, remaining(s, 6_000)]).toEqual(['pose', 0, 29_000])
+    expect(activeMs(s)).toBe(0)
+    // Skipping it starts the first pose; ending in it draws nothing.
+    const skipped = next(start, 1_000).state
+    expect([skipped.phase, skipped.index, remaining(skipped, 1_000)]).toEqual(['pose', 0, 30_000])
+    expect(activeMs(stop(start, 2_000).state)).toBe(0)
+    // It can be paused, and without it the first pose starts at once.
+    expect(tick(pause(start, 1_000), 60_000).state.phase).toBe('ready')
+    expect(createEngine(slots([30]), 0, 0).phase).toBe('pose')
+  })
+
   it('counts down from timestamps and moves to the next pose', () => {
     let s = createEngine(slots([30, 30]), 0, 0)
     expect(remaining(s, 10_000)).toBe(20_000)

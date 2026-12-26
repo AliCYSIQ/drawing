@@ -37,6 +37,7 @@ A Windows desktop app for timed reference drawing, drawing from memory, review, 
   - An image reached through two picked folders, or kept twice, is drawn once.
 - **Options:**
   - shuffle, fresh images first (shuffled first, then images you haven't drawn in the last 7 days go to the front, then the ones drawn longest ago), favorites only
+  - get ready first: a countdown before the first pose, to go to your drawing app
   - rest between pictures (seconds or minutes), and a longer break between class blocks
   - review afterwards, and capture of your canvas at the end of each pose: choose the window once (Clip Studio, Moko or any app), then follow the canvas in it (found again at every capture, so panels can open, close and move), the whole window, or a fixed part of it. A capture that followed the canvas can be cut again in review. It is captured even when another window is in front; if it is minimized or closed, the app says so instead of capturing something else.
 - **During a session:** space pauses, ← and → move between poses, R restarts the pose, F flips, G turns it grey, Esc ends. Settings can hide the clock (the progress line stays) and add soft ticks in the last 3 seconds.

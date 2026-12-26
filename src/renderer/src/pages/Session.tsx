@@ -145,7 +145,9 @@ export function Session() {
   const left = remaining(e, now)
   const duration = phaseDuration(e)
   const urgent = left !== null && left <= 5000 && e.phase === 'pose'
-  const resting = e.phase === 'rest'
+  const ready = e.phase === 'ready'
+  // No reference on screen: between two poses, or before the first one.
+  const resting = e.phase === 'rest' || ready
   const shownMs = left ?? elapsed(e, now)
   // "Line only" hides the numbers during poses; the progress line still shows the time.
   const showClock = timerDisplay === 'clock' || resting || left === null
@@ -159,11 +161,13 @@ export function Session() {
       overlay={
         <>
           {resting && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2">
-              <div className="text-muted">Rest</div>
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-4 text-center">
+              <div className="text-muted">{e.paused ? 'Paused. Press space to go on.' : ready ? 'Get ready' : 'Rest'}</div>
               <div className="tnum text-[64px] font-semibold leading-none tracking-[-0.03em]">{Math.ceil(shownMs / 1000)}</div>
               <div className="text-muted">
-                Next: pose {e.index + 2} of {e.slots.length}
+                {ready
+                  ? `${e.slots.length} ${e.slots.length === 1 ? 'pose' : 'poses'}. Go to your drawing app; the first one is about to start.`
+                  : `Next: pose ${e.index + 2} of ${e.slots.length}`}
               </div>
             </div>
           )}
@@ -184,7 +188,7 @@ export function Session() {
           )}
           {!float.on && (
             <div className="pointer-events-none absolute left-4 top-3 text-muted">
-              {resting ? 'Rest' : `Pose ${e.index + 1} of ${e.slots.length}`}
+              {ready ? 'Get ready' : resting ? 'Rest' : `Pose ${e.index + 1} of ${e.slots.length}`}
               {filming && ' · timelapse on'}
             </div>
           )}
@@ -201,7 +205,7 @@ export function Session() {
       <IconButton label="Restart this pose (R)" onClick={doRestart} disabled={resting}>
         <Refresh size={17} />
       </IconButton>
-      <IconButton label={resting ? 'Skip rest (→)' : 'Next pose (→)'} onClick={doNext}>
+      <IconButton label={ready ? 'Start now (→)' : resting ? 'Skip rest (→)' : 'Next pose (→)'} onClick={doNext}>
         <Next size={17} />
       </IconButton>
       <span className="mx-1 h-5 w-px bg-line" />

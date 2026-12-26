@@ -469,7 +469,7 @@ export const useApp = create<State>((set, get) => ({
         id: uid(),
         plan,
         slots,
-        engine: createEngine(plan.mode === 'memory' ? [] : slots, restSeconds, now),
+        engine: createEngine(plan.mode === 'memory' ? [] : slots, restSeconds, now, slots.some((s) => s.seconds) ? plan.ready : 0),
         ...(plan.mode === 'memory' ? { memory: createMemory(slots, plan.memory, now) } : {}),
         results: [],
         startedAt: now,
