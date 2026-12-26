@@ -71,12 +71,14 @@ export function libraryPasteWins(): boolean {
   return !!c && c.at > blurredAt
 }
 
-/** Pick these folders on Practice and go there. */
-export function practiceFolders(ids: string[]): void {
+/** Pick these folders and images (by asset) on Practice and go there. */
+export function practiceThese(folderIds: string[], assetIds: string[]): void {
   const { settings, updateSettings, go } = useApp.getState()
-  updateSettings({ lastPlan: { ...DEFAULT_PLAN, ...settings.lastPlan, boardIds: [], folderIds: ids, imageIds: [] } })
+  updateSettings({ lastPlan: { ...DEFAULT_PLAN, ...settings.lastPlan, boardIds: [], folderIds, imageIds: [...new Set(assetIds)] } })
   go({ name: 'practice' })
 }
+
+export const practiceFolders = (ids: string[]): void => practiceThese(ids, [])
 
 const OP_LABEL: Record<Transfer, string> = { move: 'Move to', copy: 'Copy to' }
 
@@ -217,6 +219,12 @@ export function FolderBrowser({
     if (done && clipboard.op === 'cut') setClipboard(null)
   }
 
+  const practiceItems = (list: Item[]) =>
+    practiceThese(
+      list.filter((i) => i.type === 'folder').map((i) => i.id),
+      list.flatMap((i) => (i.type === 'image' ? [images.find((x) => x.id === i.id)?.assetId ?? ''] : [])).filter(Boolean)
+    )
+
   const toggleFavorite = (list: Item[]) => {
     const folderIds = list.filter((i) => i.type === 'folder').map((i) => i.id)
     const assetIds = list.flatMap((i) => (i.type === 'image' ? [images.find((x) => x.id === i.id)?.assetId ?? ''] : [])).filter(Boolean)
@@ -255,12 +263,11 @@ export function FolderBrowser({
     const list = selected.includes(key) ? selectedItems : [item]
     if (!selected.includes(key)) setSelected([key])
     const single = list.length === 1 ? list[0] : null
-    const pickFolders = list.filter((i) => i.type === 'folder').map((i) => i.id)
     const image = single?.type === 'image' ? images.find((i) => i.id === single.id) : null
     const allFav = list.every((i) => (i.type === 'folder' ? folders.find((f) => f.id === i.id)?.favorite : favs.has(images.find((x) => x.id === i.id)?.assetId ?? '')))
     const entries: MenuEntry[] = [
       ...(single ? [{ label: 'Open', hint: 'Enter', onClick: () => open(single) }] : []),
-      ...(pickFolders.length === list.length ? [{ label: pickFolders.length === 1 ? 'Practice this folder' : 'Practice these folders', icon: <Play size={14} />, onClick: () => practiceFolders(pickFolders) }] : []),
+      { label: single ? `Practice this ${single.type}` : `Practice these ${list.length}`, icon: <Play size={14} />, onClick: () => practiceItems(list) },
       ...(results && single
         ? [{ label: 'Show where it is', onClick: () => go({ name: 'library', folderId: single.type === 'folder' ? folders.find((f) => f.id === single.id)?.parentId : image?.folderId }) }]
         : []),
@@ -435,7 +442,6 @@ export function FolderBrowser({
     }
   }
 
-  const pickFolders = selectedItems.filter((i) => i.type === 'folder').map((i) => i.id)
   // Covers and counts, worked out once per change rather than on every hover or drag.
   const folderInfo = useMemo(() => {
     const lib = { folders, images }
@@ -460,11 +466,9 @@ export function FolderBrowser({
         {selected.length > 0 && (
           <div role="toolbar" aria-label="Selection" className="ml-auto flex h-9 items-center gap-1 rounded-md bg-raised px-1 ring-1 ring-line">
             <span className="px-2 font-semibold text-ink">{selected.length} selected</span>
-            {pickFolders.length > 0 && pickFolders.length === selectedItems.length && (
-              <Button tone="ghost" className="h-8" onClick={() => practiceFolders(pickFolders)}>
-                <Play size={14} /> Practice
-              </Button>
-            )}
+            <Button tone="ghost" className="!h-8 !text-blue" onClick={() => practiceItems(selectedItems)}>
+              <Play size={14} /> Practice selected
+            </Button>
             <Button tone="ghost" className="!h-8" onClick={() => setDialog({ op: 'move', items: selectedItems })}>
               <Move size={15} /> Move to…
             </Button>

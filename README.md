@@ -33,7 +33,7 @@ A Windows desktop app for timed reference drawing, drawing from memory, review, 
   - Click a folder to open it; opening never changes what is picked.
   - The check in a folder's corner (or "Pick this folder") picks it: every image inside, sub-folders included.
   - Inside a folder, click images to pick only some of them. An empty folder doesn't open here; it says it is empty.
-  - In the Library, **Practice this folder** goes straight to Practice with that folder picked.
+  - In the Library, **Practice this folder** goes straight to Practice with that folder picked. Selected images and folders have a **Practice** button too, and so do search results and favorites.
   - An image reached through two picked folders, or kept twice, is drawn once.
 - **Options:**
   - shuffle, fresh images first (shuffled first, then images you haven't drawn in the last 7 days go to the front, then the ones drawn longest ago), favorites only

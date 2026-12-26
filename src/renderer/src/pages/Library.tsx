@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { SUGGESTED_TAGS, type Folder, type FolderInfo, type FoundFile, type LibraryImage, type PinterestImport, type PinterestProgress } from '@shared/types'
 import { useContextMenu, SEPARATOR, type MenuEntry } from '../components/ContextMenu'
-import { DeleteDialog, FolderBrowser, isDraggingItems, libraryPasteWins, practiceFolders } from '../components/FolderBrowser'
+import { DeleteDialog, FolderBrowser, isDraggingItems, libraryPasteWins, practiceFolders, practiceThese } from '../components/FolderBrowser'
 import { Folder as FolderIcon, Images, Link, Play, Plus, Refresh, Star } from '../components/Icons'
 import { ImportSheet, type ImportOptions } from '../components/ImportSheet'
 import { TagEditor } from '../components/TagEditor'
@@ -431,6 +431,11 @@ export function Library({ folderId: asked }: { folderId?: string }) {
   const actions = (
     <>
       {busy && <span className="text-[13px] text-muted">{progress ? progressText(progress) : busy}</span>}
+      {results && results.folders.length + results.images.length > 0 && (
+        <Button tone="primary" onClick={() => practiceThese(results.folders.map((f) => f.id), results.images.map((i) => i.assetId))} title="Pick everything shown here on Practice">
+          <Play size={14} /> {favOnly && !query.trim() && tag === 'all' ? 'Practice favorites' : 'Practice these'}
+        </Button>
+      )}
       {folder && !searching && (
         <Button tone="primary" onClick={() => practiceFolders([folder.id])} title="Practice every image in this folder, sub-folders included">
           <Play size={14} /> Practice this folder
