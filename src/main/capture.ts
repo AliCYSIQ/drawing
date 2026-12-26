@@ -8,7 +8,7 @@ import type { Region } from '@shared/types'
 import { boxToCrop, canvasInPicture, findCut, OFF_SCREEN_NOTE, type CanvasInfo, type Cut } from '@shared/canvas'
 import { cropRect, findWindow, flatColour, type CaptureResult, type CaptureTarget, type CaptureWindow, type FoundCanvas, type WindowChoice } from '@shared/capture'
 import { canAskWindows, canvasInfo } from './canvasArea'
-import { timedSync } from './log'
+import { log, timedSync } from './log'
 import { dataDir } from './store'
 import { keepWhole } from './wholePictures'
 
@@ -117,22 +117,37 @@ async function openWindows(thumbnailSize: { width: number; height: number }, ico
   return sources.filter((s) => !own.has(s.id) && s.name.trim() !== '')
 }
 
-/** Open windows to choose from, with small pictures. */
+/**
+ * Windows gives no picture of any window while one of them doesn't answer (an
+ * overlay another program just put on the screen, say). It passes in a moment,
+ * so a window that is open but came back empty is asked for again.
+ */
+const TRIES = 3
+const TRY_AGAIN_MS = 300
+async function picturedWindows(size: { width: number; height: number }, find: (list: Electron.DesktopCapturerSource[]) => Electron.DesktopCapturerSource | undefined) {
+  let list = await openWindows(size)
+  for (let i = 1; i < TRIES && find(list)?.thumbnail.isEmpty(); i++) {
+    await new Promise((r) => setTimeout(r, TRY_AGAIN_MS))
+    list = await openWindows(size)
+  }
+  return list
+}
+
+/** Open windows to choose from, with small pictures. One without a picture right now is still listed: it is open. */
 export async function listWindows(): Promise<WindowChoice[]> {
   const list = await openWindows({ width: 360, height: 240 }, true)
-  return list
-    .filter((s) => !s.thumbnail.isEmpty())
-    .map((s) => ({
-      id: s.id,
-      title: s.name,
-      thumbnail: s.thumbnail.toDataURL(),
-      ...(s.appIcon && !s.appIcon.isEmpty() ? { icon: s.appIcon.toDataURL() } : {})
-    }))
+  return list.map((s) => ({
+    id: s.id,
+    title: s.name,
+    ...(s.thumbnail.isEmpty() ? {} : { thumbnail: s.thumbnail.toDataURL() }),
+    ...(s.appIcon && !s.appIcon.isEmpty() ? { icon: s.appIcon.toDataURL() } : {})
+  }))
 }
 
 /** A big picture of one window, for choosing the part to capture. Null when it isn't open (or minimized). */
 export async function windowPreview(id: string): Promise<string | null> {
-  const s = (await openWindows({ width: 1600, height: 1200 })).find((x) => x.id === id)
+  const find = (list: Electron.DesktopCapturerSource[]) => list.find((x) => x.id === id)
+  const s = find(await picturedWindows({ width: 1600, height: 1200 }, find))
   return s && !s.thumbnail.isEmpty() ? s.thumbnail.toDataURL() : null
 }
 
@@ -168,7 +183,8 @@ export async function prepareCapture(target: CaptureTarget): Promise<void> {
 export async function findCanvas(id: string): Promise<FoundCanvas | null> {
   const info = await canvasInfo(id)
   const asked = pictureSize(info)
-  const img = (await openWindows(asked)).find((x) => x.id === id)?.thumbnail
+  const find = (list: Electron.DesktopCapturerSource[]) => list.find((x) => x.id === id)
+  const img = find(await picturedWindows(asked, find))?.thumbnail
   if (!img || img.isEmpty()) return null
   const { width, height } = img.getSize()
   const cut = cutFor(img, info, asked)
@@ -185,11 +201,12 @@ export async function captureWindow(chosen: CaptureWindow, sessionId: string, in
     if ('id' in now) info = await canvasInfo((askedAbout = now.id))
   }
   const asked = pictureSize(info)
-  const sources = await openWindows(asked)
-  const match = findWindow(
-    sources.map((s) => ({ id: s.id, name: s.name })),
-    chosen
-  )
+  const matchIn = (list: Electron.DesktopCapturerSource[]) => findWindow(list.map((s) => ({ id: s.id, name: s.name })), chosen)
+  const sources = await picturedWindows(asked, (list) => {
+    const m = matchIn(list)
+    return 'id' in m ? list.find((s) => s.id === m.id) : undefined
+  })
+  const match = matchIn(sources)
   if ('error' in match) return { error: notFound(match.error, chosen.title) }
   const source = sources.find((s) => s.id === match.id)!
   const img = source.thumbnail
@@ -218,6 +235,13 @@ export async function captureWindow(chosen: CaptureWindow, sessionId: string, in
 
 /** Capture what the setup says: the chosen window, or the older fixed screen area. */
 export async function capture(target: CaptureTarget, sessionId: string, index: number): Promise<CaptureResult> {
+  const r = await take(target, sessionId, index)
+  // A drawing missing from Review should be explained somewhere after its message is gone.
+  if (r.error) log('warn', `Canvas capture ${index + 1}: ${r.error}`)
+  return r
+}
+
+async function take(target: CaptureTarget, sessionId: string, index: number): Promise<CaptureResult> {
   try {
     if (target.kind === 'window') return await captureWindow(target.window, sessionId, index)
     const path = await captureRegion(target.region, sessionId, index)

@@ -147,7 +147,11 @@ export function WindowPicker({ onClose }: { onClose: () => void }) {
                 {list?.length === 0 && <p className="text-muted">No windows to capture. Open your drawing app and try again.</p>}
                 {list?.map((w) => (
                   <button key={w.id} type="button" onClick={() => void choose(w)} className="rounded-md bg-bg p-2 text-left ring-1 ring-line hover:ring-blue">
-                    <img src={w.thumbnail} alt="" className="aspect-[3/2] w-full rounded object-contain" />
+                    {w.thumbnail ? (
+                      <img src={w.thumbnail} alt="" className="aspect-[3/2] w-full rounded object-contain" />
+                    ) : (
+                      <span className="flex aspect-[3/2] w-full items-center justify-center rounded bg-surface text-[12.5px] text-muted">No preview right now</span>
+                    )}
                     <span className="mt-1.5 flex items-center gap-1.5 text-[13px] text-ink">
                       {w.icon && <img src={w.icon} alt="" className="h-4 w-4 shrink-0" />}
                       <span className="truncate" title={w.title}>
